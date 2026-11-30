@@ -560,6 +560,9 @@ export function apply(ctx, config) {
           for (const ev of evs) { try { mod.applyEvent(root, ev) } catch { /* 单条失败不阻断整轮 */ } }
           if (Number(d.nextSince) > since) { since = Number(d.nextSince); mod.writeCursor(root, device, since) }
           if (!d.hasMore || !evs.length) break
+        }
+        // 只有本轮 pull 没有推进时才做 digest 对齐（避免每 30s 都算全库摘要）
+        if (since === since0) {
         // 对齐上报：digest 不一致则补一次全量快照，然后完成任务
         try {
           const hello = async (dg) => fetch(conn.url + '/api/sync/hello', { method: 'POST', headers: auth, body: JSON.stringify({ device, cursor: since, digest: dg, pending: mod.pendingEvents(root, device, 1).length }) }).then((x) => x.json()).catch(() => null)
