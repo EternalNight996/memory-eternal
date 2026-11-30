@@ -11117,6 +11117,8 @@
       // 用户再打开面板看不到自己是谁、也看不到套餐 —— 而语义本应只是「先不用云端库」。
       // 账号信息的来源：form 显式给了就用 form 的，否则继承 prev。
       owner: String(form && form.owner || prev && prev.owner || ""),
+      explicitMode: true,
+      // 用户显式操作，允许 cloud→local
       profile: form && form.profile || prev && prev.profile || null
     };
     saveCloudConn(next);
@@ -11352,7 +11354,7 @@
       lastError: "",
       lastCheckAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    commitCloudConn(cleared);
+    commitCloudConn(cleared, { explicitMode: true });
     return cleared;
   }
   __name(hardDisconnectCloud, "hardDisconnectCloud");
@@ -11382,7 +11384,7 @@
       lastError: "",
       lastCheckAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    commitCloudConn(cleared);
+    commitCloudConn(cleared, { explicitMode: true });
     return cleared;
   }
   __name(signOutCloud, "signOutCloud");
@@ -17458,7 +17460,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.55.20" : "";
+  var CLIENT_VERSION = true ? "0.55.21" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react2.useState)("");
     const runCmd = "dsh-memory tui";
@@ -17739,7 +17741,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-11-28T17:27:37+08:00" : "dev";
+  var BUILD_AT = true ? "2026-11-30T08:45:13+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react2.useState)(0);
@@ -18158,7 +18160,7 @@ ${COMPONENTS_CSS}
             return;
           }
           const reason = String(d.error || "HTTP " + r.status);
-          persistCloud({ ...cfg, mode: "local", active: false, lastError: reason, lastCheckAt: Date.now() });
+          persistCloud({ ...cfg, lastError: reason, lastCheckAt: Date.now() });
           setCloudConn(readCloudConn());
           setCloudForm(readCloudConn());
           try {
@@ -18167,7 +18169,7 @@ ${COMPONENTS_CSS}
           }
         } catch (e) {
           if (!alive) return;
-          persistCloud({ ...cfg, mode: "local", active: false, lastError: String(e && e.message || e), lastCheckAt: Date.now() });
+          persistCloud({ ...cfg, lastError: String(e && e.message || e), lastCheckAt: Date.now() });
           setCloudConn(readCloudConn());
           setCloudForm(readCloudConn());
           try {

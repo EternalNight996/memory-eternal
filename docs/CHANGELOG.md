@@ -27,6 +27,7 @@
 
 | 版本 | 日期 | 关键改动 |
 |---|---|---|
+| **v0.55.21** | 2026-11-30 | **修复云端模式被自动降级回 local**。① 健康检查失败/网络抖动不再 `persistCloud(mode: local)`，只记录 lastError，保持云端意图；② `writeCloudConn` 增加守卫：非显式（无 explicitMode）且带 token 的 local 回写**不得降级** cloud；③ 用户显式「先不用云端库 / 登出」才允许切 local。测试 `tests/cloud-conn-guard.test.mjs`。 |
 | **v0.55.20** | 2026-11-30 | **修复云端→本地同步断裂**。① 云端自己写入的事件 `server_seq` 一直为 NULL（实测 blackll7/dsh 4050 条事件 with_seq=0），`pull` 永远空；云端 `/sync/pull` 前先 `publishAllLocalEvents` 发布；② 客户端把 digest 对齐块移出 pull 循环（原来 `break` 在 hello 之前，pull 为空就永远不触发全量快照）；③ 对齐只在「本轮 pull 无推进」时执行，避免每 30s 算全库摘要。测试 `tests/sync-publish.test.mjs`。 |
 | **v0.55.19** | 2026-11-28 | **日志：知识类型筛选 + 记录弹窗**。① `/logs` 支持 `kind` 过滤，联 `cards` 表兜底历史行类型，返回 `byKind` 聚合；② 日志页新增「知识类型」下拉（含计数）；③ 设置里的日志记录改为**自带弹窗**打开卡片（不再依赖父组件 reader），path 失效按标题兜底；④ 老日志自动回填 `kind`。 |
 | **v0.55.18** | 2026-11-28 | **日志加细节 + 卡片可点开**。① `activity_log` 新增 `kind/session/card_key/ok/detail` 列（老库自动 ALTER），capture/dedup/recall/write/import 全部写入分析字段；② `/logs`、`/logs/export` 返回新列；③ 日志页标题**始终可点**，`path` 失效时按 `card_key`/标题兜底打开；④ 每行可展开详情（target/kind/session/ok/key + detail JSON）；⑤ 测试 `tests/logs-detail.test.mjs`。 |

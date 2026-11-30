@@ -456,6 +456,7 @@ function persistCloud(form) {
     // 用户再打开面板看不到自己是谁、也看不到套餐 —— 而语义本应只是「先不用云端库」。
     // 账号信息的来源：form 显式给了就用 form 的，否则继承 prev。
     owner: String((form && form.owner) || (prev && prev.owner) || ''),
+    explicitMode: true,   // 用户显式操作，允许 cloud→local
     profile: (form && form.profile) || (prev && prev.profile) || null,
   }
   saveCloudConn(next)
@@ -755,7 +756,7 @@ function hardDisconnectCloud() {
     lastError: '',
     lastCheckAt: new Date().toISOString(),
   }
-  commitCloudConn(cleared)   // 明确动作 → 写服务端
+  commitCloudConn(cleared, { explicitMode: true })   // 明确动作 → 写服务端
   return cleared
 }
 
@@ -789,7 +790,7 @@ function signOutCloud() {
     lastError: '',
     lastCheckAt: new Date().toISOString(),
   }
-  commitCloudConn(cleared)
+  commitCloudConn(cleared, { explicitMode: true })
   return cleared
 }
 
@@ -7771,13 +7772,13 @@ function MemoryLibraryInner({ t, inModal, onClose }) {
         }
         // 授权丢了（多半是订阅过期/取消）→ 立即降级到本地，并把原因写下来给 UI 显示
         const reason = String(d.error || ('HTTP ' + r.status))
-        persistCloud({ ...cfg, mode: 'local', active: false, lastError: reason, lastCheckAt: Date.now() })
+        persistCloud({ ...cfg, lastError: reason, lastCheckAt: Date.now() })   // 不降级：网络/授权抖动不应切回本地
         setCloudConn(readCloudConn())
         setCloudForm(readCloudConn())
         try { notify('☁️ 云端授权已失效：' + reason + '，已切回本地模式', false) } catch { /* 忽略 */ }
       } catch (e) {
         if (!alive) return
-        persistCloud({ ...cfg, mode: 'local', active: false, lastError: String((e && e.message) || e), lastCheckAt: Date.now() })
+        persistCloud({ ...cfg, lastError: String((e && e.message) || e), lastCheckAt: Date.now() })   // 不降级
         setCloudConn(readCloudConn())
         setCloudForm(readCloudConn())
         try { notify('☁️ 连不上云端（' + String((e && e.message) || e) + '），已切回本地模式', false) } catch { /* 忽略 */ }
