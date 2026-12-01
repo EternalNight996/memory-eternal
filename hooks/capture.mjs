@@ -10,20 +10,18 @@
 //   - 静默失败（hook 崩溃不能影响宿主 agent）
 //   - 幂等（去重/追加在 runStandaloneCapture 内处理）
 //   - 署名 source = agent 名，便于智能体筛选；vault 由 MEMORY_VAULT_DIR 或 ~/.dsh/memory-vault 决定（与全库统一）
+//   - **hook 本体秒退**（#71）：读完 stdin 就把活交给 detached 子进程，自己立刻 exit 0。
+//     宿主在会话结束时对 SessionEnd hook 的宽限约 1.5s，而带 LLM 蒸馏的沉淀最长要
+//     AbortSignal.timeout(45000) —— 留在 hook 本体里必然被腰斩，该会话沉淀直接丢。
 //
-// Windows 友好：纯 node，无外部依赖（同 claude-session.js）。
+// Windows 友好：纯 node，无外部依赖。
 
 import { promises as fs } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { cleanupStalePayloads, isWorker, readStdin, spawnDetached, takePayload } from './hook-core.mjs'
 
 const agent = process.argv[2] || 'agent'
-
-const readStdin = () => new Promise((resolve) => {
-  let buf = ''
-  process.stdin.setEncoding('utf8')
-  process.stdin.on('data', (c) => { buf += c })
-  process.stdin.on('end', () => resolve(buf))
-  setTimeout(() => resolve(buf), 2000)
-})
+const SELF = fileURLToPath(import.meta.url)
 
 /** 从 message 对象里抽可读文本（兼容 claude 的 {role,content} 与 codex/cursor 的 {text|content}）。 */
 function textOf(msg) {
@@ -58,9 +56,10 @@ async function extractTranscript(transcriptPath) {
   return text.replace(/\r/g, '').replace(/\u0000/g, '').slice(-6000)
 }
 
-async function main() {
+/** 真正的沉淀：解析 payload → 抽对话 → 入库。父进程与 worker 共用这一段。 */
+async function captureFrom(raw) {
   let meta = {}
-  try { meta = JSON.parse((await readStdin()) || '{}') } catch { /* 静默 */ }
+  try { meta = JSON.parse(raw || '{}') } catch { /* 静默 */ }
 
   let conversation = ''
   if (meta.transcript_path) { try { conversation = await extractTranscript(meta.transcript_path) } catch { /* 静默 */ } }
@@ -74,4 +73,20 @@ async function main() {
   await runStandaloneCapture(defaultVaultDir(), conversation, { source: src })
 }
 
-main().catch(() => { /* hook 静默失败 */ })
+async function main() {
+  // worker 模式：payload 由父进程落成临时文件，我们不碰 stdin（stdio 是 ignore）。
+  if (isWorker()) {
+    await captureFrom(await takePayload())
+    return
+  }
+
+  // hook 模式：读完 stdin 就交接，自己不做重活。
+  const raw = await readStdin()
+  void cleanupStalePayloads()
+  // 交接失败（极罕见：进程起不来）才就地兜底 —— 慢一点，但别丢数据。
+  if (!(await spawnDetached(SELF, [agent], raw))) await captureFrom(raw)
+}
+
+await main().catch(() => { /* hook 静默失败 */ })
+// 显式退出：别让残留的 stdin / 计时器 / sqlite handle 把进程多钉两秒（#71 的根因）。
+process.exit(0)

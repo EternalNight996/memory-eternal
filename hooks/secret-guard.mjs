@@ -19,6 +19,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { readStdin } from './hook-core.mjs'
 
 const LOADER = path.join(os.homedir(), '.config', 'memory-eternal', 'secrets.py')
 const SENSITIVE = [
@@ -39,17 +40,9 @@ const REASON = [
   '确实需要人工查看时，请在终端里自己打开该文件 —— 不要经由 Agent 的工具读取。',
 ].join('\n')
 
-async function readStdin() {
-  try {
-    return await new Promise((resolve) => {
-      let buf = ''
-      process.stdin.setEncoding('utf8')
-      process.stdin.on('data', (c) => { buf += c })
-      process.stdin.on('end', () => resolve(buf))
-      setTimeout(() => resolve(buf), 1500) // hook 不能挂住宿主
-    })
-  } catch { return '' }
-}
+// stdin 读取走 hook-core：兜底计时器已 unref + clearTimeout（#71）。
+// 这里**不能**改成 detached —— PreToolUse 必须在工具执行前把 deny 决策写进 stdout。
+const readGuardStdin = () => readStdin({ timeoutMs: 1500 })
 
 function targetsCredential(input) {
   if (!input || typeof input !== 'object') return false
@@ -64,7 +57,7 @@ function targetsCredential(input) {
 
 async function main() {
   if (!fs.existsSync(LOADER)) return // 没装加载器 → 不打扰
-  const raw = await readStdin()
+  const raw = await readGuardStdin()
   let payload = null
   try { payload = JSON.parse(raw || '{}') } catch { return }
   const tool = String(payload?.tool_name || '')
