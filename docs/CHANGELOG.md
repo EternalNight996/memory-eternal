@@ -1,3 +1,4 @@
+| **v0.57.0-beta.2** | 2026-12-01 | **修复 issue #72（装 @mengbot/mem 后宿主不激活 / 导入备份打死宿主）**：cordis.patch.yml 的 name 改真实包名、客户端 bundle 自注册 id 改包名、lib/db.js 的 renameWithRetry 补 await；升级指引与 doctor 兼容 @mengbot/mem。 |
 | **v0.57.0-beta.1** | 2026-12-01 | **P0 同步健康**：状态差异只读对账（分页读云端列表，不导全库、不逐张探测）+ 按内容合并（只向「已审核」收敛，默认 dryRun）+ 失败队列可视化（设置页🩺卡片）；/sync/status 报 pendingAll/orphanPending/devices/stalled；sync-diff 常态化（--json / --apply）。 |
 | **v0.56.0** | 2026-12-01 | **个人版 / 企业版仓库分离**：个人版移除 accounts/admin/merchant/license PEM 与对应测试（迁入闭源企业仓库）；npm 包不再包含企业模块。 |
 # 📋 更新日志 / Changelog
