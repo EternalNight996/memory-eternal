@@ -14,7 +14,12 @@ let pass = 0, fail = 0
 for (const f of files) {
   // 单个用例超时 180s：tui-scroll 会真起 dsh-tui 场景，实测 130s；
   // 旧的 60s 会把它当失败（此前 verify 里那条红就是这么来的，不是用例挂了）。
-  try { execFileSync(process.execPath, ['tests/' + f], { stdio: 'pipe', timeout: 180000, env }); pass++ }
-  catch (e) { fail++; console.log('FAIL', f, String(e.stdout || e.message).slice(0, 200)) }
+  // 2026-12-01：偶发过一次「171 全绿 / 下一轮 170」，说明 180s 对最慢的用例余量不够，抬到 240s。
+  try { execFileSync(process.execPath, ['tests/' + f], { stdio: 'pipe', timeout: 240000, env }); pass++ }
+  catch (e) {
+    fail++
+    const why = String(e.stdout || e.message || '').trim().slice(0, 300).replace(/\s+/g, ' ')
+    console.log('FAIL', f, why)
+  }
 }
 console.log(`测试: pass=${pass} fail=${fail} total=${files.length}`)

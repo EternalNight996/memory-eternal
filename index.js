@@ -33,6 +33,9 @@ import { evaluateStall, MAX_STAMPS } from './lib/stall.js'
 import { resolveVaultDir, currentWorkspace } from './lib/vault-resolve.js'
 import { readActiveVault, writeActiveVault } from './lib/vault-pref.js'
 import { shouldPushToCloud, pushCardToCloud, enqueueFailedPush, flushQueue, readCloudConn } from './lib/cloud-push.js'
+// 进程级兜底：漏 await 的 Promise 拒绝只记录、不杀宿主（issue #72 ③ 的真实事故）
+import { installRejectionGuard } from './lib/process-guard.js'
+installRejectionGuard('memory-eternal')
 // 自动沉淀写哪里：云端模式下默认**只写云端**（不再往本地库插，见 lib/capture-target.js）
 import { resolveCaptureTarget, CLOUD_WRITE_MODES } from './lib/capture-target.js'
 import { createHub } from './lib/sse.js'
