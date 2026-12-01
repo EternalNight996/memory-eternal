@@ -154,7 +154,12 @@ async function main() {
       const { ensureWebServer, DEFAULT_WEB_PORT } = await import('../lib/web.js')
       const { defaultVaultDir } = await import('../lib/capture-run.js')
       const port = Number(argOf('--port')) || DEFAULT_WEB_PORT
-      const { url } = await ensureWebServer({ port, vaultRoot: path.resolve(defaultVaultDir()) })
+      // 库解析必须和宿主/实例同一套优先级（偏好 > 默认）。
+// 否则 `dsh-memory open` 会拿默认库去调 ensureWebServer ——
+// 而 ensureWebServer 现在会「库不一致就接管重起」，等于用默认库把用户当前库的实例杀掉。
+const { resolveVaultRoot } = await import('../lib/vault-pref.js')
+const { root: wantRoot } = resolveVaultRoot({ explicit: '', fallback: defaultVaultDir() })
+const { url } = await ensureWebServer({ port, vaultRoot: wantRoot })
       console.log(url)
       const plat = process.platform
       // 用 spawn + 参数数组，而不是把值拼进 shell 命令字符串：

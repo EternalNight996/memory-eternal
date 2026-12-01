@@ -209,6 +209,32 @@ function auditReleaseMeta() {
     : bad('F2', 'CHANGELOG 缺当前版本行', 'v' + pkg.version)
 }
 
+// ── G. 切库（库切换必须真的生效，不能"界面说切了、进程还在旧库"）──────
+function auditVaultSwitch() {
+  const web = read('lib/web.js')
+  const fnStart = web.indexOf('export async function ensureWebServer')
+  const fn = fnStart >= 0 ? web.slice(fnStart) : ''
+  const probe = fn.indexOf('const alive = await probeWebServer(p)')
+  const check = fn.indexOf('isStaleVaultInstance(alive, vaultRoot)')
+  const reuse = fn.indexOf('found = { url: `http://127.0.0.1:${p}`')
+  if (probe > 0 && check > probe && reuse > check && /takeoverOwnWeb\(/.test(fn.slice(check, reuse))) {
+    ok('G1', 'ensureWebServer 复用前校验库路径（旧库实例会被接管重起）')
+  } else {
+    bad('G1', 'ensureWebServer 会无条件复用端口上的旧库实例', '用户切库后重启仍回旧库（2026-12-01 实测）')
+  }
+  const api = read('lib/api.js')
+  const switchCase = api.slice(api.indexOf("case '/vaults/switch'"), api.indexOf("case '/vaults/switch'") + 4000)
+  if (/needRestart/.test(switchCase) && /isCurrent/.test(switchCase)) ok('G2', '/vaults/switch 如实回报 needRestart / isCurrent')
+  else bad('G2', '/vaults/switch 不再回报 needRestart/isCurrent', '客户端会误以为切库立即生效')
+  // CLI 也必须按同一套库解析优先级（偏好 > 默认），否则 open 会拿默认库去「接管」用户当前库的实例
+  const cli = read('bin/dsh-memory.mjs')
+  if (/resolveVaultRoot\(/.test(cli) && !/ensureWebServer\(\{\s*port,\s*vaultRoot:\s*path\.resolve\(defaultVaultDir\(\)\)/.test(cli)) {
+    ok('G3', 'CLI ensureWebServer 走库解析优先级（不会拿默认库误接管）')
+  } else {
+    bad('G3', 'CLI 直接用默认库调 ensureWebServer', '会触发「库不一致→接管重起」，把用户当前库的实例换掉')
+  }
+}
+
 // ── 跑 ─────────────────────────────────────────────────────────
 await auditCredentials()
 auditCrashSurface()
@@ -216,6 +242,7 @@ auditInstallIdentity()
 auditDataSafety()
 auditEnvAndArtifacts()
 auditReleaseMeta()
+auditVaultSwitch()
 
 const errs = results.filter((r) => r.level === 'error')
 const warns = results.filter((r) => r.level === 'warn')
