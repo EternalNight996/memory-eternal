@@ -7,12 +7,12 @@
     "url": "https://github.com/EternalNight996/memory-eternal",
     "source": "github"
   },
-  "version": "0.55.24",
+  "version": "0.55.25-beta.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@mengbot/mem",
-      "version": "0.55.24",
+      "version": "0.55.25-beta.1",
       "transport": {
         "type": "stdio"
       },
