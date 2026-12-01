@@ -1,3 +1,4 @@
+| **v0.57.0-beta.1** | 2026-12-01 | **P0 同步健康**：状态差异只读对账（分页读云端列表，不导全库、不逐张探测）+ 按内容合并（只向「已审核」收敛，默认 dryRun）+ 失败队列可视化（设置页🩺卡片）；/sync/status 报 pendingAll/orphanPending/devices/stalled；sync-diff 常态化（--json / --apply）。 |
 | **v0.56.0** | 2026-12-01 | **个人版 / 企业版仓库分离**：个人版移除 accounts/admin/merchant/license PEM 与对应测试（迁入闭源企业仓库）；npm 包不再包含企业模块。 |
 # 📋 更新日志 / Changelog
 
