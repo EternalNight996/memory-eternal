@@ -6,7 +6,12 @@ import path from 'node:path'
 import os from 'node:os'
 
 const DSH = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
-const PLUGIN = path.join(DSH, 'profiles', 'desktop', 'node_modules', 'memory-eternal')
+// 安装目录名跟着包名走：新包是 @mengbot/mem（node_modules/@mengbot/mem），
+// 老安装仍可能是 memory-eternal。两个都找，找不到再报（issue #72：只认旧名会让自检「插件目录不存在」）。
+const PLUGIN = [
+  path.join(DSH, 'profiles', 'desktop', 'node_modules', '@mengbot', 'mem'),
+  path.join(DSH, 'profiles', 'desktop', 'node_modules', 'memory-eternal'),
+].find((p) => existsSync(path.join(p, 'package.json'))) || path.join(DSH, 'profiles', 'desktop', 'node_modules', '@mengbot', 'mem')
 const pass = (s) => console.log('  \x1b[32m✓\x1b[0m ' + s)
 const fail = (s) => console.log('  \x1b[31m✗\x1b[0m ' + s)
 const info = (s) => console.log('    ' + s)

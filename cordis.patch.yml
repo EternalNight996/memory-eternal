@@ -6,8 +6,14 @@
 # dsh.client 元数据自动挂载，无需在此声明任何 client 行。
 
 - insert:
+    # id 保持 memory-eternal：升级用户的 profile 里已经有这个条目，改 id 会**再插一条**，
+    # 两条同时 import 同一个包 → client-modules 报「resolves from multiple active Loader sources」。
+    # name 必须是**真实包名** `@mengbot/mem`：
+    #   · 宿主按 name 去 import 这个条目（写成旧包名 memory-eternal → ERR_MODULE_NOT_FOUND，issue #72 复现 1）；
+    #   · client-modules 用「包名」作为浏览器 bundle 的 entry id，
+    #     bundle 自注册 id 与它不一致 → could not load "…"（issue #72 复现 2）。
     - id: memory-eternal
-      name: memory-eternal
+      name: '@mengbot/mem'
       config:
         # 不写 enabled：DSH 的插件启停开关与本字段同名，会互相覆盖（见 index.js Config 注释）
         autoCapture: true

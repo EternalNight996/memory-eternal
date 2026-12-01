@@ -8,10 +8,13 @@ import { build } from 'esbuild'
 import { execFileSync } from 'node:child_process'
 import { readFile, writeFile, rm, stat } from 'node:fs/promises'
 
-const PACKAGE_ID = 'memory-eternal'
 // 把插件版本注入客户端：面板据此显示「页面脚本版本」，并在页面脚本落后于磁盘时直接提示刷新
 // （否则用户更新后看到的仍是旧页面 JS，会误以为「改了没生效」，例如配置保存无反馈）。
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
+// 客户端 bundle 的自注册 id **必须等于包名**（不是仓库名）。
+// client-modules 用「包名」当浏览器 boot 图里的 entry id，bundle 里注册的 id 跟它对不上就会报
+// `client-modules: could not load "@mengbot/mem"`（issue #72 复现 2：旧值写死成 memory-eternal）。
+const PACKAGE_ID = String(pkg.name || 'memory-eternal')
 // 构建时间戳必须**可复现**：原来用 `new Date()`，于是每次 build 两个 bundle 都会变，
 // 而 `scripts/release.mjs` 的「构建产物与提交一致」闸门会在 `npm test`（内部跑 build）
 // 之后必然判脏 —— 发版被自己拦住。改成按 **HEAD 的提交时间**取值：同一个提交永远同一个值，
