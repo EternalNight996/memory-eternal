@@ -145,8 +145,8 @@ test('P3a：同内容不同 uid 历史对账 → 归并 + 广播，三端收敛'
     const wb = await writeCard(b, { kind: 'knowledge', title: '同一张卡', body: '同样的正文内容', status: 'pending' }, { dedup: false })
     assert.notEqual(wa.uid, wb.uid)
     // 云端 C 收到两边的 create 事件
-    appendRemoteEvents(c, pendingEvents(a, 'devA'))
-    appendRemoteEvents(c, pendingEvents(b, 'devB'))
+    appendRemoteEvents(c, pendingEvents(a, 'devA').map((e) => ({ ...e, forceDuplicate: true })))
+    appendRemoteEvents(c, pendingEvents(b, 'devB').map((e) => ({ ...e, forceDuplicate: true })))
     assert.equal(getDb(c).prepare('SELECT COUNT(*) n FROM quarantine').get().n, 2, '云端先有两张同内容卡')
     // 对账
     const rec = reconcileContentDuplicates(c, 'devC')
@@ -175,7 +175,7 @@ test('P3a：云端对账事件必须发布（server_seq），否则 pull 收不�
     useDevice('devA')
     await writeCard(a, { kind: 'knowledge', title: '发布测试', body: '同样内容', status: 'pending' }, { dedup: false })
     await writeCard(a, { kind: 'knowledge', title: '发布测试', body: '同样内容', status: 'pending' }, { dedup: false })
-    appendRemoteEvents(c, pendingEvents(a, 'devA'))
+    appendRemoteEvents(c, pendingEvents(a, 'devA').map((e) => ({ ...e, forceDuplicate: true })))
     useDevice('devC')
     const rec = reconcileContentDuplicates(c, 'devC', { publish: true })
     assert.equal(rec.removed, 1)
