@@ -27,6 +27,7 @@
 
 | 版本 | 日期 | 关键改动 |
 |---|---|---|
+| **v0.55.23** | 2026-12-01 | **修复 snapshot 重复建卡的两个漏点**：① 未知 uid 的 `update` 事件若 patch 不完整（无 title/body）不再当 create，避免空标题 junk；② 未知 uid 的 update 若内容已存在则合并，不再新建；③ 本地已用 `reconcileContentDuplicates` 清理重复（16404→11254 distinct）。 |
 | **v0.55.22** | 2026-12-01 | **修复 snapshot 重复建卡**。① `applyEvent` create 时按 `content_hash` 兜底：同内容不同 uid 合并到现有卡，不再重复插入；② `digestOf` 改为**内容身份**（`content_hash` 优先，忽略 field_hlc/uid 差异）+ 状态 + deleted_at，避免 uid 不同导致 digest 永远不一致（进而每 30s 全量 snapshot）。测试 `tests/sync-content-dedupe.test.mjs`。 |
 | **v0.55.21** | 2026-11-30 | **修复云端模式被自动降级回 local**。① 健康检查失败/网络抖动不再 `persistCloud(mode: local)`，只记录 lastError，保持云端意图；② `writeCloudConn` 增加守卫：非显式（无 explicitMode）且带 token 的 local 回写**不得降级** cloud；③ 用户显式「先不用云端库 / 登出」才允许切 local。测试 `tests/cloud-conn-guard.test.mjs`。 |
 | **v0.55.20** | 2026-11-30 | **修复云端→本地同步断裂**。① 云端自己写入的事件 `server_seq` 一直为 NULL（实测 blackll7/dsh 4050 条事件 with_seq=0），`pull` 永远空；云端 `/sync/pull` 前先 `publishAllLocalEvents` 发布；② 客户端把 digest 对齐块移出 pull 循环（原来 `break` 在 hello 之前，pull 为空就永远不触发全量快照）；③ 对齐只在「本轮 pull 无推进」时执行，避免每 30s 算全库摘要。测试 `tests/sync-publish.test.mjs`。 |
