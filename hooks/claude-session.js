@@ -6,23 +6,23 @@
 // 本脚本解析 transcript JSONL，提取最近若干轮 user/assistant 文本，蒸馏入库。
 // 由 lib/setup.js 自动注册到 ~/.claude/settings.json 的 hooks.SessionEnd。
 //
-// 特性：静默失败（hook 崩溃不能影响 Claude Code）；幂等（重复跑同一段只追加）。
+// 特性：静默失败（hook 崩溃不能影响 Claude Code）；幂等（重复跑同一段只追加）;
+//       **hook 本体秒退**（#71，与 capture.mjs 同一套 detached 交接，见 hook-core.mjs）。
+//
+// 说明：新装用户由 setup 注册的是 capture.mjs（通用版，codex/cursor 共用）；
+// 本文件是早期注册路径的兼容入口，跑的是同一套纪律与同一条沉淀管线。
 
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { cleanupStalePayloads, isWorker, readStdin, spawnDetached, takePayload } from './hook-core.mjs'
 
-async function main() {
+const SELF = fileURLToPath(import.meta.url)
+
+/** 真正的沉淀：解析 payload → 抽对话 → 入库。父进程与 worker 共用这一段。 */
+async function captureFrom(raw) {
   let input = {}
-  try {
-    const raw = await new Promise((resolve) => {
-      let buf = ''
-      process.stdin.setEncoding('utf8')
-      process.stdin.on('data', (c) => { buf += c })
-      process.stdin.on('end', () => resolve(buf))
-      setTimeout(() => resolve(buf), 2000)
-    })
-    input = JSON.parse(raw || '{}')
-  } catch { /* 静默 */ }
+  try { input = JSON.parse(raw || '{}') } catch { /* 静默 */ }
 
   const transcriptPath = input.transcript_path
   if (!transcriptPath) return
@@ -53,4 +53,15 @@ async function main() {
   })
 }
 
-main().catch(() => { /* hook 静默失败 */ })
+async function main() {
+  if (isWorker()) {
+    await captureFrom(await takePayload())
+    return
+  }
+  const raw = await readStdin()
+  void cleanupStalePayloads()
+  if (!(await spawnDetached(SELF, [], raw))) await captureFrom(raw)
+}
+
+await main().catch(() => { /* hook 静默失败 */ })
+process.exit(0)

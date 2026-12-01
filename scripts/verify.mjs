@@ -40,7 +40,9 @@ function sh(cmd, args) {
 
 // ── 1. 语法 ────────────────────────────────────────────────
 step('语法检查（所有入口）', () => {
-  const files = ['index.js', 'lib/api.js', 'lib/cloud-push.js', 'lib/client.js', 'web/app.js']
+  // hooks 也要查：它们跑在宿主进程里，语法错了宿主只会看到「hook 失败」，#71 就是这么被忽略的
+  const files = ['index.js', 'lib/api.js', 'lib/cloud-push.js', 'lib/client.js', 'web/app.js',
+    'hooks/hook-core.mjs', 'hooks/capture.mjs', 'hooks/claude-session.js', 'hooks/secret-guard.mjs']
   for (const f of files) {
     if (!existsSync(path.join(ROOT, f))) throw new Error('缺文件: ' + f)
     const r = sh(process.execPath, ['--check', f])
