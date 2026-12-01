@@ -8,6 +8,11 @@ import { ensureVault, writeCard, setCardStatus, updateCardContent, deleteCard, r
 import { getDb, closeDb, migrateSyncIdentity } from '../lib/db.js'
 import { uuidv7, nowHlc, compareHlc } from '../lib/hlc.js'
 
+// 本用例验的是**默认设备**行为（origin_device === 'local'）。
+// 宿主进程会把当前设备 id 写进 MEMORY_ETERNAL_DEVICE 并透传给子进程，
+// 不钉住的话，同一条用例在宿主里跑就会拿到真实 deviceId（2026-12-01 实测踩到）。
+process.env.MEMORY_ETERNAL_DEVICE = 'local'
+
 function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'me-sync-')) }
 function cleanup(root) {
   try { closeDb(root) } catch { /* 忽略 */ }

@@ -68,3 +68,40 @@ test('doctor 能找到 @mengbot/mem 的安装目录', () => {
   assert.match(src, /'node_modules', '@mengbot', 'mem'/, 'doctor 必须找 node_modules/@mengbot/mem')
   assert.match(src, /memory-eternal/, '同时兼容老安装目录 memory-eternal')
 })
+
+test('别名安装迁移脚本存在，且只用 dry-run 就拒绝动手（--apply 才写）', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync, writeFileSync, mkdirSync, rmSync } = await import('node:fs')
+  const os = await import('node:os')
+  const script = path.join(root, 'scripts', 'migrate-install.mjs')
+  assert.ok(read('scripts/migrate-install.mjs').includes('@mengbot/mem'), '脚本必须迁到 @mengbot/mem')
+  // 临时 DSH_HOME：造一个「别名安装」的 profile
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'me-migrate-'))
+  try {
+    const prof = path.join(tmp, 'profiles', 'desktop')
+    mkdirSync(prof, { recursive: true })
+    writeFileSync(path.join(prof, 'package.json'), JSON.stringify({
+      name: 'dsh-profile-desktop',
+      dependencies: { 'memory-eternal': 'file:C:/x/memory-eternal-0.55.24.tgz' },
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'memory-eternal'] } },
+    }, null, 2), 'utf8')
+    const run = (args) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, DSH_HOME: tmp } })
+    // 不给 --tgz：拒绝（退出码 2），且**不改 profile**
+    const r1 = run(['--profile', 'desktop'])
+    assert.equal(r1.status, 2, '缺少 --tgz 时必须拒绝：' + r1.stdout + r1.stderr)
+    assert.match(r1.stderr, /--tgz/, '要说清缺什么')
+    const after = JSON.parse(readFileSync(path.join(prof, 'package.json'), 'utf8'))
+    assert.ok(after.dependencies['memory-eternal'], '拒绝时不许改动依赖键')
+    // 已经规范形态：直接 0 退出、提示无需迁移
+    writeFileSync(path.join(prof, 'package.json'), JSON.stringify({
+      name: 'dsh-profile-desktop',
+      dependencies: { '@mengbot/mem': 'file:C:/x/mengbot-mem.tgz' },
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@mengbot/mem'] } },
+    }, null, 2), 'utf8')
+    const r2 = run(['--profile', 'desktop'])
+    assert.equal(r2.status, 0, '已是规范形态应直接退出 0：' + r2.stdout + r2.stderr)
+    assert.match(r2.stdout, /无需迁移/)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
