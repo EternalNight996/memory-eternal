@@ -233,6 +233,20 @@ function auditVaultSwitch() {
   } else {
     bad('G3', 'CLI 直接用默认库调 ensureWebServer', '会触发「库不一致→接管重起」，把用户当前库的实例换掉')
   }
+  // H1：路径作用域不许用「root + sep」前缀比较（盘符根 D:\ 上恒不成立）
+  const apiSrc = read('lib/api.js')
+  if (/function isPathInside\(root, target\)/.test(apiSrc) && !/abs\.startsWith\(r \+ path\.sep\)/.test(apiSrc) && /isFsRoot\(r\)/.test(apiSrc)) {
+    ok('H1', 'guardPath 用 path.relative 判作用域，且盘符根会收紧')
+  } else {
+    bad('H1', '路径作用域仍在用前缀比较', '库在盘符根（D:\\xxx）时切同级库会恒 403 PATH_NOT_ALLOWED')
+  }
+  // H2：宿主不能把 vaultRoot 缓存成常量（切库只改偏好文件，进程不重启）
+  const host = read('index.js')
+  if (!/ensureOpts\s*=\s*\{\s*port,\s*vaultRoot/.test(host) && /vaultRoot:\s*vaultDir\(\)/.test(host)) {
+    ok('H2', '宿主每次 ensureWeb 现算 vaultRoot（切库后重启能换过来）')
+  } else {
+    bad('H2', '宿主把 vaultRoot 缓存进 ensureOpts', '切库后 ensureWeb 仍拿旧库去比对，永远判「一致」')
+  }
 }
 
 // ── 跑 ─────────────────────────────────────────────────────────

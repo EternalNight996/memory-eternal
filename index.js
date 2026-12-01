@@ -2221,10 +2221,13 @@ export function apply(ctx, config) {
     // (3) web server：根据 autoWeb + autoWebMode 决策
     const mode = cfg0.autoWebMode || 'init'
     const port = Number(cfg0.webPort) || 7999
-    const ensureOpts = { port, vaultRoot: vaultDir() }
+    // 端口可以缓存；**vaultRoot 不行**：用户切库只改偏好文件，宿主进程不会重启。
+    // 2026-12-01 实测：原来把 vaultDir() 算一次缓存进 ensureOpts，之后 ensureWeb() 一直用它，
+    // 于是「旧库 vs 旧库」比对永远判一致 → 切库后仍复用在旧库实例上。必须每次现算。
+    const ensureOpts = { port }
     let hostTakeoverAt = 0   // 宿主接管的防抖（issue #30 ④）
     const ensureWeb = (extra = {}) => import('./lib/web.js')
-      .then((m) => m.ensureWebServer({ ...ensureOpts, ...extra }))
+      .then((m) => m.ensureWebServer({ ...ensureOpts, vaultRoot: vaultDir(), ...extra }))
       .then((info) => { refreshWebInfo(info); return info })
       .catch((error) => console.error('[memory-eternal] web server failed:', error?.message || error))
 
