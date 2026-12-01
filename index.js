@@ -526,6 +526,15 @@ export function apply(ctx, config) {
         const conn = readCloudConn()
         if (!conn || conn.mode !== 'cloud' || !conn.active || !conn.token || !conn.url) return
         const device = String(conn.deviceId || process.env.MEMORY_ETERNAL_DEVICE || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 64) || 'local'
+        // 设备归属对齐（P0）：宿主进程写卡/改状态时 recordSyncEvent 用 deviceId() 落库，
+        // 而 deviceId() 默认是 'local'；同步循环推的却是**浏览器设备 id** 的 outbox。
+        // 两边不一致 = 宿主写下的事件永远推不出去（面板 pending 恒 0，实际库里一直躺着未发送记录）。
+        // 云端模式下把进程设备对齐成浏览器设备，之后的事件才会落到本设备名下、被下一轮推出。
+        // 只影响同步域（HLC 后缀 / 事件归属），不动路径、不动数据。
+        if (device && device !== 'local' && process.env.MEMORY_ETERNAL_DEVICE !== device) {
+          process.env.MEMORY_ETERNAL_DEVICE = device
+          try { console.error('[memory-eternal] 同步设备对齐为 ' + device) } catch { /* 忽略 */ }
+        }
         const root = vaultDir()
         const mod = await import('./lib/sync.js')
         const auth = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device }

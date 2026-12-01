@@ -11588,8 +11588,16 @@
         // 本机 LLM 连通测试
         "/skills/sync",
         // 本机技能同步
-        "/web/port"
+        "/web/port",
         // 本机端口
+        // 同步健康（P0）：对账算的是**本机库 vs 云端**，合并要写本机库 + 本机事件。
+        // 这三条必须先在本机执行；只有 /sync/push|pull|snapshot 才是真正发给云端的。
+        "/cloud/queue",
+        // 失败推送队列（读本机 JSONL）
+        "/sync/status-diff",
+        // 状态差异对账（本机发起、本机计算）
+        "/sync/status-merge"
+        // 按内容合并（写本机状态 + 本机事件）
       ];
       const LOCAL_HINTS = /\/(mcp|setup|host|agent|embedding|ollama)s?(\/|\?|$)/;
       const isLocalOnly = /* @__PURE__ */ __name((u) => {
@@ -17741,7 +17749,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-01T14:56:12+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-01T16:54:45+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react2.useState)(0);
@@ -24828,7 +24836,8 @@ ${t("quoteHint")}`,
                     " \xB7 origin ",
                     cloudTest.diag.origin
                   ] })
-                ] })
+                ] }),
+                isConnected ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SyncHealthCard, { t, notify }) : null
               ] }) }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CfgSection, { ...secProps("sec-reset"), id: "sec-reset", icon: "\u26A0\uFE0F", title: t("resetSection"), sub: t("resetSectionSub"), children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
                 /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { fontSize: 12, color: "var(--me-c-text-dim)", lineHeight: 1.75 }, children: t("resetIntro") }),
@@ -24935,6 +24944,176 @@ ${t("quoteHint")}`,
     ] }) });
   }
   __name(ConfigPanel, "ConfigPanel");
+  function SyncHealthCard({ t, notify }) {
+    const [q, setQ] = (0, import_react2.useState)(null);
+    const [diff, setDiff] = (0, import_react2.useState)(null);
+    const [busy, setBusy] = (0, import_react2.useState)("");
+    const [last, setLast] = (0, import_react2.useState)(null);
+    const loadQueue = (0, import_react2.useCallback)(async () => {
+      try {
+        const r = await fetchLocal("/cloud/queue");
+        const d = await r.json().catch(() => null);
+        if (d && d.ok) setQ(d);
+      } catch {
+      }
+    }, []);
+    (0, import_react2.useEffect)(() => {
+      void loadQueue();
+    }, [loadQueue]);
+    const retry = /* @__PURE__ */ __name(async () => {
+      if (busy) return;
+      setBusy("retry");
+      try {
+        const r = await fetchLocal("/cloud/flush-queue", { method: "POST" });
+        const d = await r.json().catch(() => ({}));
+        if (d && d.ok) notify("\u8865\u63A8\u5B8C\u6210\uFF1A\u6210\u529F " + (d.sent || 0) + " \u6761\uFF0C\u4ECD\u5931\u8D25 " + (d.failed || 0) + " \u6761");
+        else notify("\u8865\u63A8\u5931\u8D25\uFF1A" + (d && d.error || "\u672A\u77E5\u539F\u56E0"), false);
+        await loadQueue();
+      } catch (e) {
+        notify("\u8865\u63A8\u5931\u8D25\uFF1A" + String(e && e.message || e), false);
+      } finally {
+        setBusy("");
+      }
+    }, "retry");
+    const runDiff = /* @__PURE__ */ __name(async () => {
+      if (busy) return;
+      setBusy("diff");
+      try {
+        const r = await fetchLocal("/sync/status-diff?limit=20");
+        const d = await r.json().catch(() => ({}));
+        setDiff(d);
+        if (!d || !d.ok) setDiff(d && d.ok === false ? d : null);
+      } catch (e) {
+        setDiff({ ok: false, error: String(e && e.message || e) });
+      } finally {
+        setBusy("");
+      }
+    }, "runDiff");
+    const merge = /* @__PURE__ */ __name(async (paths, label) => {
+      if (busy || !paths.length) return;
+      const ask = typeof window !== "undefined" && typeof window.confirm === "function" ? window.confirm("\u628A " + paths.length + " \u5F20\u5361\u5411\u300C\u5DF2\u5BA1\u6838\u300D\u65B9\u5411\u5BF9\u9F50\uFF1F\n" + label + "\n\n\u53EA\u6539\u72B6\u6001\uFF0C\u4E0D\u6539\u5185\u5BB9\uFF0C\u4E0D\u5220\u5361\u3002") : true;
+      if (!ask) return;
+      setBusy("merge");
+      try {
+        const r = await fetchLocal("/sync/status-merge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paths, dryRun: false })
+        });
+        const d = await r.json().catch(() => ({}));
+        setLast(d && d.ok ? d : null);
+        if (d && d.ok) notify("\u5DF2\u5408\u5E76 " + (d.applied || 0) + " \u5F20\uFF08\u5931\u8D25 " + (d.failed || 0) + "\uFF09");
+        else notify("\u5408\u5E76\u5931\u8D25\uFF1A" + (d && d.error || "\u672A\u77E5\u539F\u56E0"), false);
+        await runDiff();
+      } catch (e) {
+        notify("\u5408\u5E76\u5931\u8D25\uFF1A" + String(e && e.message || e), false);
+      } finally {
+        setBusy("");
+      }
+    }, "merge");
+    const counts = diff && diff.counts || null;
+    const entries = diff && Array.isArray(diff.entries) ? diff.entries : [];
+    const toCloud = entries.filter((e) => e.action === "approve-cloud");
+    const toLocal = entries.filter((e) => e.action === "approve-local");
+    const box = { border: "1px solid var(--me-c-border)", borderRadius: 10, padding: "11px 13px", fontSize: 12, lineHeight: 1.7 };
+    const dim = { fontSize: 11, opacity: 0.65 };
+    const tag = /* @__PURE__ */ __name((txt, color) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { fontSize: 10.5, padding: "1px 7px", borderRadius: 999, border: "1px solid " + color, color, whiteSpace: "nowrap" }, children: txt }), "tag");
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { fontSize: 12, fontWeight: 700, opacity: 0.8 }, children: "\u{1FA7A} \u540C\u6B65\u5065\u5EB7" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: box, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: q ? "\u5931\u8D25\u5F85\u8865\u63A8\uFF1A" + (q.total || 0) + " \u6761" : "\u8BFB\u53D6\u961F\u5217\u2026" }),
+          q && q.total > 0 && !q.canPush ? tag("\u5F53\u524D\u4E0D\u662F\u4E91\u7AEF\u6A21\u5F0F\uFF0C\u8865\u63A8\u4F1A\u5931\u8D25", "var(--me-c-warn, #d29922)") : null,
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Btn, { variant: "secondary", size: "sm", disabled: !!busy || !q || !q.total, onClick: retry, children: busy === "retry" ? "\u8865\u63A8\u4E2D\u2026" : "\u7ACB\u5373\u8865\u63A8" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Btn, { variant: "ghost", size: "sm", onClick: () => void loadQueue(), children: t("retry") })
+        ] }),
+        q && q.total > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { ...dim, marginTop: 6, wordBreak: "break-all" }, children: [
+          "\u6700\u8FD1\u4E00\u6761\uFF1A",
+          q.lastTitle || "(\u65E0\u6807\u9898)",
+          " \xB7 ",
+          q.lastAt || "",
+          q.lastError ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { color: "var(--me-c-bad, #f85149)" }, children: [
+            "\u5931\u8D25\u539F\u56E0\uFF1A",
+            q.lastError
+          ] }) : null
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { ...dim, marginTop: 6 }, children: "\u961F\u5217\u4E3A\u7A7A\u3002\u5199\u5361\u63A8\u9001\u5931\u8D25\u65F6\u4F1A\u81EA\u52A8\u8FDB\u8FD9\u4E2A\u961F\u5217\uFF0C\u7F51\u7EDC\u6062\u590D\u540E\u8865\u63A8\u5373\u53EF\u3002" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: box, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "\u672C\u5730\u4E0E\u4E91\u7AEF\u72B6\u6001\u5BF9\u8D26" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Btn, { variant: "secondary", size: "sm", disabled: !!busy, onClick: runDiff, children: busy === "diff" ? "\u5BF9\u8D26\u4E2D\u2026" : "\u5F00\u59CB\u5BF9\u8D26" })
+        ] }),
+        !diff ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { ...dim, marginTop: 6 }, children: "\u53EA\u8BFB\u68C0\u67E5\uFF1A\u4E0D\u5199\u5E93\u3001\u4E0D\u5199\u4E91\u7AEF\u3002\u8BF7\u6C42\u91CF\u8DDF\u5DEE\u5F02\u6761\u6570\u6210\u6B63\u6BD4\uFF0C\u4E0D\u8DDF\u5E93\u5927\u5C0F\u6210\u6B63\u6BD4\u3002" }) : diff.ok === false ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { marginTop: 6, color: "var(--me-c-bad, #f85149)" }, children: [
+          "\u5BF9\u8D26\u5931\u8D25\uFF1A",
+          diff.error || "\u672A\u77E5\u539F\u56E0"
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { marginTop: 6, display: "flex", flexDirection: "column", gap: 6 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" }, children: [
+            tag("\u4E91\u7AEF\u5F85\u5BA1\u2192\u672C\u5730\u5DF2\u6279\u51C6 " + (counts.cloudPendingLocalApproved || 0), "var(--me-c-warn, #d29922)"),
+            tag("\u672C\u5730\u5F85\u5BA1\u2192\u4E91\u7AEF\u5DF2\u6279\u51C6 " + (counts.localPendingCloudApproved || 0), "var(--me-c-accent, #58a6ff)"),
+            tag("\u4E91\u7AEF\u7F3A\u5361 " + (counts.localOnly || 0), "var(--me-c-text-dim, #8b949e)")
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: dim, children: [
+            "\u672C\u5730 approved ",
+            (counts.localApproved || 0).toLocaleString(),
+            " / pending ",
+            counts.localPending || 0,
+            " / rejected ",
+            counts.localRejected || 0,
+            "\uFF1B\u4E91\u7AEF pending ",
+            (counts.cloudPending || 0).toLocaleString(),
+            "\u3002 \u672C\u6B21\u63A2\u6D4B ",
+            counts.probed || 0,
+            " \u5F20",
+            counts.probeTruncated ? "\uFF08\u5DF2\u8FBE\u4E0A\u9650\uFF0C\u5269\u4E0B\u7684\u4E0B\u8F6E\u518D\u63A2\uFF09" : "",
+            counts.probeUnknown ? "\uFF0C\u5176\u4E2D " + counts.probeUnknown + " \u5F20\u63A2\u6D4B\u5931\u8D25" : "",
+            "\u3002"
+          ] }),
+          entries.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 5 }, children: [
+            entries.slice(0, 20).map((e) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: 8, borderTop: "1px solid var(--me-c-border)", paddingTop: 5 }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { flex: 1, minWidth: 120, fontSize: 11.5 }, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: e.title || e.path }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { ...dim, wordBreak: "break-all" }, children: e.path })
+              ] }),
+              e.action === "approve-cloud" ? tag("\u672C\u5730\u5DF2\u6279\u51C6 / \u4E91\u7AEF\u5F85\u5BA1", "var(--me-c-warn, #d29922)") : null,
+              e.action === "approve-local" ? tag("\u672C\u5730\u5F85\u5BA1 / \u4E91\u7AEF\u5DF2\u6279\u51C6", "var(--me-c-accent, #58a6ff)") : null,
+              e.action === "skip-missing" ? tag("\u4E91\u7AEF\u6CA1\u6709\u8FD9\u5F20\u5361", "var(--me-c-text-dim, #8b949e)") : null,
+              e.action === "approve-cloud" || e.action === "approve-local" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Btn, { variant: "secondary", size: "sm", disabled: !!busy, onClick: () => merge([e.path], e.action === "approve-cloud" ? "\u5728\u4E91\u7AEF\u6279\u51C6\u8FD9\u5F20\u5361" : "\u5728\u672C\u5730\u6279\u51C6\u8FD9\u5F20\u5361"), children: e.action === "approve-cloud" ? "\u4E91\u7AEF\u6279\u51C6" : "\u672C\u5730\u6279\u51C6" }) : null
+            ] }, e.path)),
+            diff.entryTotal > entries.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: dim, children: [
+              "\u4EC5\u663E\u793A\u524D ",
+              entries.length,
+              " \u6761\uFF0C\u5171 ",
+              diff.entryTotal,
+              " \u6761\u3002"
+            ] }) : null
+          ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: dim, children: "\u6CA1\u6709\u72B6\u6001\u5DEE\u5F02\u3002" }),
+          toCloud.length || toLocal.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" }, children: [
+            toCloud.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Btn, { variant: "secondary", size: "sm", disabled: !!busy, onClick: () => merge(toCloud.map((e) => e.path), "\u628A\u8FD9\u4E9B\u5361\u5728\u4E91\u7AEF\u6279\u51C6"), children: [
+              "\u5168\u90E8\u5728\u4E91\u7AEF\u6279\u51C6\uFF08",
+              toCloud.length,
+              "\uFF09"
+            ] }) : null,
+            toLocal.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Btn, { variant: "secondary", size: "sm", disabled: !!busy, onClick: () => merge(toLocal.map((e) => e.path), "\u628A\u8FD9\u4E9B\u5361\u5728\u672C\u5730\u6279\u51C6"), children: [
+              "\u5168\u90E8\u5728\u672C\u5730\u6279\u51C6\uFF08",
+              toLocal.length,
+              "\uFF09"
+            ] }) : null
+          ] }) : null,
+          last ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: dim, children: [
+            "\u4E0A\u6B21\u5408\u5E76\uFF1A\u5DF2\u5E94\u7528 ",
+            last.applied || 0,
+            " \u5F20\uFF0C\u5931\u8D25 ",
+            last.failed || 0,
+            " \u5F20",
+            last.pushError ? "\uFF1B\u4E8B\u4EF6\u63A8\u9001\u5931\u8D25\uFF1A" + last.pushError : "",
+            "\u3002"
+          ] }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: dim, children: "\u5408\u5E76\u65B9\u5411\u53EA\u5411\u300C\u5DF2\u5BA1\u6838\u300D\u6536\u655B\uFF1B\u4E91\u7AEF\u7F3A\u5361\u4E0D\u4F1A\u81EA\u52A8\u4E0A\u4F20\uFF0C\u9700\u8981\u5728\u4E0A\u4F20\u533A\u5355\u72EC\u5904\u7406\u3002" })
+        ] })
+      ] })
+    ] });
+  }
+  __name(SyncHealthCard, "SyncHealthCard");
   function AuditPanel({ t, onReload, version: version2 }) {
     const [pending, setPending] = (0, import_react2.useState)([]);
     const [rejected, setRejected] = (0, import_react2.useState)([]);

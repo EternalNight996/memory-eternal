@@ -993,6 +993,11 @@ try {
       '/llm-test',        // 本机 LLM 连通测试
       '/skills/sync',     // 本机技能同步
       '/web/port',        // 本机端口
+      // 同步健康（P0）：对账算的是**本机库 vs 云端**，合并要写本机库 + 本机事件。
+      // 这三条必须先在本机执行；只有 /sync/push|pull|snapshot 才是真正发给云端的。
+      '/cloud/queue',        // 失败推送队列（读本机 JSONL）
+      '/sync/status-diff',   // 状态差异对账（本机发起、本机计算）
+      '/sync/status-merge',  // 按内容合并（写本机状态 + 本机事件）
     ]
     // 反向兜底：**任何**带 mcp / setup / host 语义的路径都留在本机。
     // 白名单漏一项就会出现"MCP 部分请求打到云端、显示服务器路径"，
@@ -14212,6 +14217,9 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
                   )}
                 </div>
               )}
+              {/* 同步健康（P0）：队列积压 / 状态对账 / 按内容合并。只在已连接时出现，
+                  未连接时这里全是「not-cloud」，显示出来只会误导。 */}
+              {isConnected ? <SyncHealthCard t={t} notify={notify} /> : null}
                             </PanelErrorBoundary>
 </CfgSection>
 
@@ -14315,6 +14323,184 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
       </div>
     </div>
     </CfgFormContext.Provider>
+  )
+}
+
+/**
+ * 同步健康（P0）：失败推送队列 + 状态差异对账 / 按内容合并。
+ *
+ * 为什么放在云端设置末尾：连接状态只回答「通没通」，同步状态只回答「走到哪」，
+ * 而「有没有卡没推上去」「本地和云端状态打没打架」原来只能靠命令行脚本看
+ * （scripts/sync-diff.mjs）。这里把三件事做成一屏：积压数 + 最近一次失败原因（只读），
+ * 加三个动作：补推 / 对账 / 合并。
+ *
+ * 安全边界：
+ *   · 只读与有副作用的接口分开（/cloud/queue 只读，/cloud/flush-queue 才真推）；
+ *   · 合并只向「已审核」收敛（待审→批准），不会把审过的卡退回待审，也不删卡；
+ *   · 服务端 /sync/status-merge 默认 dryRun，真写必须显式 dryRun:false（这里确认后才传）。
+ */
+function SyncHealthCard({ t, notify }) {
+  const [q, setQ] = useState(null)
+  const [diff, setDiff] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [last, setLast] = useState(null)
+
+  const loadQueue = useCallback(async () => {
+    try {
+      const r = await fetchLocal('/cloud/queue')
+      const d = await r.json().catch(() => null)
+      if (d && d.ok) setQ(d)
+    } catch { /* 只读失败不打扰用户 */ }
+  }, [])
+
+  useEffect(() => { void loadQueue() }, [loadQueue])
+
+  const retry = async () => {
+    if (busy) return
+    setBusy('retry')
+    try {
+      const r = await fetchLocal('/cloud/flush-queue', { method: 'POST' })
+      const d = await r.json().catch(() => ({}))
+      if (d && d.ok) notify('补推完成：成功 ' + (d.sent || 0) + ' 条，仍失败 ' + (d.failed || 0) + ' 条')
+      else notify('补推失败：' + ((d && d.error) || '未知原因'), false)
+      await loadQueue()
+    } catch (e) {
+      notify('补推失败：' + String((e && e.message) || e), false)
+    } finally { setBusy('') }
+  }
+
+  const runDiff = async () => {
+    if (busy) return
+    setBusy('diff')
+    try {
+      const r = await fetchLocal('/sync/status-diff?limit=20')
+      const d = await r.json().catch(() => ({}))
+      setDiff(d)
+      if (!d || !d.ok) setDiff(d && d.ok === false ? d : null)
+    } catch (e) {
+      setDiff({ ok: false, error: String((e && e.message) || e) })
+    } finally { setBusy('') }
+  }
+
+  const merge = async (paths, label) => {
+    if (busy || !paths.length) return
+    const ask = typeof window !== 'undefined' && typeof window.confirm === 'function'
+      ? window.confirm('把 ' + paths.length + ' 张卡向「已审核」方向对齐？\n' + label + '\n\n只改状态，不改内容，不删卡。')
+      : true
+    if (!ask) return
+    setBusy('merge')
+    try {
+      const r = await fetchLocal('/sync/status-merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paths, dryRun: false }),
+      })
+      const d = await r.json().catch(() => ({}))
+      setLast(d && d.ok ? d : null)
+      if (d && d.ok) notify('已合并 ' + (d.applied || 0) + ' 张（失败 ' + (d.failed || 0) + '）')
+      else notify('合并失败：' + ((d && d.error) || '未知原因'), false)
+      await runDiff()
+    } catch (e) {
+      notify('合并失败：' + String((e && e.message) || e), false)
+    } finally { setBusy('') }
+  }
+
+  const counts = (diff && diff.counts) || null
+  const entries = (diff && Array.isArray(diff.entries)) ? diff.entries : []
+  const toCloud = entries.filter((e) => e.action === 'approve-cloud')
+  const toLocal = entries.filter((e) => e.action === 'approve-local')
+  const box = { border: '1px solid var(--me-c-border)', borderRadius: 10, padding: '11px 13px', fontSize: 12, lineHeight: 1.7 }
+  const dim = { fontSize: 11, opacity: 0.65 }
+  const tag = (txt, color) => (
+    <span style={{ fontSize: 10.5, padding: '1px 7px', borderRadius: 999, border: '1px solid ' + color, color, whiteSpace: 'nowrap' }}>{txt}</span>
+  )
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
+      <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.8 }}>🩺 同步健康</div>
+
+      <div style={box}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span>{q ? '失败待补推：' + (q.total || 0) + ' 条' : '读取队列…'}</span>
+          {q && q.total > 0 && !q.canPush ? tag('当前不是云端模式，补推会失败', 'var(--me-c-warn, #d29922)') : null}
+          <Btn variant="secondary" size="sm" disabled={!!busy || !q || !q.total} onClick={retry}>
+            {busy === 'retry' ? '补推中…' : '立即补推'}
+          </Btn>
+          <Btn variant="ghost" size="sm" onClick={() => void loadQueue()}>{t('retry')}</Btn>
+        </div>
+        {q && q.total > 0 ? (
+          <div style={{ ...dim, marginTop: 6, wordBreak: 'break-all' }}>
+            最近一条：{q.lastTitle || '(无标题)'} · {q.lastAt || ''}
+            {q.lastError ? <div style={{ color: 'var(--me-c-bad, #f85149)' }}>失败原因：{q.lastError}</div> : null}
+          </div>
+        ) : (
+          <div style={{ ...dim, marginTop: 6 }}>队列为空。写卡推送失败时会自动进这个队列，网络恢复后补推即可。</div>
+        )}
+      </div>
+
+      <div style={box}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span>本地与云端状态对账</span>
+          <Btn variant="secondary" size="sm" disabled={!!busy} onClick={runDiff}>
+            {busy === 'diff' ? '对账中…' : '开始对账'}
+          </Btn>
+        </div>
+        {!diff ? (
+          <div style={{ ...dim, marginTop: 6 }}>只读检查：不写库、不写云端。请求量跟差异条数成正比，不跟库大小成正比。</div>
+        ) : diff.ok === false ? (
+          <div style={{ marginTop: 6, color: 'var(--me-c-bad, #f85149)' }}>对账失败：{diff.error || '未知原因'}</div>
+        ) : (
+          <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {tag('云端待审→本地已批准 ' + (counts.cloudPendingLocalApproved || 0), 'var(--me-c-warn, #d29922)')}
+              {tag('本地待审→云端已批准 ' + (counts.localPendingCloudApproved || 0), 'var(--me-c-accent, #58a6ff)')}
+              {tag('云端缺卡 ' + (counts.localOnly || 0), 'var(--me-c-text-dim, #8b949e)')}
+            </div>
+            <div style={dim}>
+              本地 approved {(counts.localApproved || 0).toLocaleString()} / pending {counts.localPending || 0} / rejected {counts.localRejected || 0}；云端 pending {(counts.cloudPending || 0).toLocaleString()}。
+              本次探测 {counts.probed || 0} 张{counts.probeTruncated ? '（已达上限，剩下的下轮再探）' : ''}{counts.probeUnknown ? '，其中 ' + counts.probeUnknown + ' 张探测失败' : ''}。
+            </div>
+            {entries.length ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                {entries.slice(0, 20).map((e) => (
+                  <div key={e.path} style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: '1px solid var(--me-c-border)', paddingTop: 5 }}>
+                    <div style={{ flex: 1, minWidth: 120, fontSize: 11.5 }}>
+                      <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title || e.path}</div>
+                      <div style={{ ...dim, wordBreak: 'break-all' }}>{e.path}</div>
+                    </div>
+                    {e.action === 'approve-cloud' ? tag('本地已批准 / 云端待审', 'var(--me-c-warn, #d29922)') : null}
+                    {e.action === 'approve-local' ? tag('本地待审 / 云端已批准', 'var(--me-c-accent, #58a6ff)') : null}
+                    {e.action === 'skip-missing' ? tag('云端没有这张卡', 'var(--me-c-text-dim, #8b949e)') : null}
+                    {e.action === 'approve-cloud' || e.action === 'approve-local' ? (
+                      <Btn variant="secondary" size="sm" disabled={!!busy} onClick={() => merge([e.path], e.action === 'approve-cloud' ? '在云端批准这张卡' : '在本地批准这张卡')}>
+                        {e.action === 'approve-cloud' ? '云端批准' : '本地批准'}
+                      </Btn>
+                    ) : null}
+                  </div>
+                ))}
+                {diff.entryTotal > entries.length ? <div style={dim}>仅显示前 {entries.length} 条，共 {diff.entryTotal} 条。</div> : null}
+              </div>
+            ) : <div style={dim}>没有状态差异。</div>}
+            {toCloud.length || toLocal.length ? (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {toCloud.length ? (
+                  <Btn variant="secondary" size="sm" disabled={!!busy} onClick={() => merge(toCloud.map((e) => e.path), '把这些卡在云端批准')}>
+                    全部在云端批准（{toCloud.length}）
+                  </Btn>
+                ) : null}
+                {toLocal.length ? (
+                  <Btn variant="secondary" size="sm" disabled={!!busy} onClick={() => merge(toLocal.map((e) => e.path), '把这些卡在本地批准')}>
+                    全部在本地批准（{toLocal.length}）
+                  </Btn>
+                ) : null}
+              </div>
+            ) : null}
+            {last ? <div style={dim}>上次合并：已应用 {last.applied || 0} 张，失败 {last.failed || 0} 张{last.pushError ? '；事件推送失败：' + last.pushError : ''}。</div> : null}
+            <div style={dim}>合并方向只向「已审核」收敛；云端缺卡不会自动上传，需要在上传区单独处理。</div>
+          </div>
+        )}
+      </div>
+    </div>
   )
 }
 

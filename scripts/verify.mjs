@@ -160,7 +160,7 @@ const smoke = await (async () => {
 
     const errs = []
     // 1) 五个核心接口必须 200
-    for (const p of ['/overview', '/health', '/vaults', '/cards?limit=1', '/stats', '/setup-status']) {
+    for (const p of ['/overview', '/health', '/vaults', '/cards?limit=1', '/stats', '/setup-status', '/cloud/queue']) {
       const r = await get(p)
       if (r.status !== 200) errs.push(p + ' -> ' + r.status)
     }
@@ -218,12 +218,25 @@ const smoke = await (async () => {
     const tok = cc.body && cc.body.conn && cc.body.conn.token
     if (tok && /^\*+$/.test(String(tok))) errs.push('/cloud/conn 返回了脱敏令牌 ***')
 
+    // 10) 同步健康（P0）：队列是只读接口；/sync/status 必须按设备报积压
+    //     （只报本设备会把别的设备遗留的孤儿事件藏起来 —— 面板一片健康，实际推不出去）
+    const mq = await get('/cloud/queue')
+    if (mq.status !== 200) errs.push('/cloud/queue -> ' + mq.status)
+    else if (!mq.body || typeof mq.body.total !== 'number' || typeof mq.body.lastError !== 'string') {
+      errs.push('/cloud/queue 缺 total/lastError 字段：' + JSON.stringify(mq.body).slice(0, 120))
+    }
+    const sst = await get('/sync/status')
+    if (sst.status !== 200) errs.push('/sync/status -> ' + sst.status)
+    else if (!sst.body || sst.body.pendingAll === undefined || !Array.isArray(sst.body.devices)) {
+      errs.push('/sync/status 缺 pendingAll/devices（积压按设备拆分不见了）')
+    }
+
     if (errs.length) {
       failed++
       console.log('  ✗ ' + errs.length + ' 项异常：')
       errs.forEach((x) => console.log('    ' + x))
     } else {
-      console.log('  ✓ 6 接口 200 / 版本字段齐 / 卡片数一致 / MCP 本机路径 / 令牌非脱敏')
+      console.log('  ✓ 7 接口 200 / 版本字段齐 / 卡片数一致 / MCP 本机路径 / 令牌非脱敏 / 同步健康字段齐')
     }
   } catch (e) {
     failed++
