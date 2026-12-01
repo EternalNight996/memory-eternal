@@ -27,6 +27,7 @@
 
 | 版本 | 日期 | 关键改动 |
 |---|---|---|
+| **v0.56.0** | 2026-12-01 | **仓库拆分：个人版 / 企业版正式分离**。个人版仓库移除 `accounts/admin-pages/admin-shell/merchant`、license PEM 与对应测试（迁入闭源企业仓库 `memory-eternal-cloud`）；npm 包不再包含任何企业模块。本版起个人版只保留：本机 vault/SQLite、召回/沉淀、MCP、同步客户端、云端连接（无 license/计费/商户）。 |
 | **v0.55.24** | 2026-12-01 | **连接回写守卫**：① 24h 内轮换的新 token 不允许被旧页面用旧值覆盖（显式登录/切换除外）；② 非显式写入不覆盖已有 `deviceId`，避免 cursor 因设备 ID 被冲掉而反复归零；③ 首次写入自动记录 `tokenUpdatedAt`。测试 `cloud-conn-guard`。 |
 | **v0.55.23** | 2026-12-01 | **修复 snapshot 重复建卡的两个漏点**：① 未知 uid 的 `update` 事件若 patch 不完整（无 title/body）不再当 create，避免空标题 junk；② 未知 uid 的 update 若内容已存在则合并，不再新建；③ 本地已用 `reconcileContentDuplicates` 清理重复（16404→11254 distinct）。 |
 | **v0.55.22** | 2026-12-01 | **修复 snapshot 重复建卡**。① `applyEvent` create 时按 `content_hash` 兜底：同内容不同 uid 合并到现有卡，不再重复插入；② `digestOf` 改为**内容身份**（`content_hash` 优先，忽略 field_hlc/uid 差异）+ 状态 + deleted_at，避免 uid 不同导致 digest 永远不一致（进而每 30s 全量 snapshot）。测试 `tests/sync-content-dedupe.test.mjs`。 |
