@@ -17628,7 +17628,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.57.0-beta.4" : "";
+  var CLIENT_VERSION = true ? "0.57.0-beta.5" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react3.useState)("");
     const runCmd = "dsh-memory tui";
@@ -17909,7 +17909,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-01T23:42:27+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-02T11:52:43+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react3.useState)(0);
@@ -31460,11 +31460,23 @@ ${t("quoteHint")}`,
 .mx-sys i{ width:7px; height:7px; border-radius:50%; background:var(--mx-accent); flex:none; }
 .mx-bar{ flex:none; display:flex; align-items:center; gap:6px; padding:7px 12px; border-bottom:1px solid var(--mx-line-soft); overflow-x:auto; scrollbar-width:none; }
 .mx-bar::-webkit-scrollbar{ display:none; }
-.mx-seg{ display:inline-flex; gap:2px; padding:2px; border-radius:9px; background:var(--mx-panel-2); border:1px solid var(--mx-line); flex:none; }
-.mx-segbtn{ border:0; background:transparent; color:var(--mx-dim); font:inherit; font-size:12px; font-weight:600;
-  padding:4px 11px; border-radius:7px; cursor:pointer; white-space:nowrap; transition:background .14s, color .14s; }
-.mx-segbtn:hover{ color:var(--mx-text); }
-.mx-segbtn.on{ background:var(--mx-panel); color:var(--mx-text); box-shadow:0 1px 3px rgba(0,0,0,.28); }
+/* \u89C6\u56FE\u5207\u6362\uFF08\u5361\u7247 / \u5206\u6D41 / \u56FE\u8C31\uFF09\uFF1A\u8FD9\u4E09\u4E2A\u662F\u6781\u7B80\u7248\u7684\u4E3B\u5BFC\u822A\uFF0C\u5FC5\u987B**\u4E00\u773C\u770B\u89C1**\u3002
+   \u4E4B\u524D\u505A\u6210\u4E86\u548C\u7B5B\u9009\u82AF\u7247\u540C\u7EA7\u7684\u5C0F\u80F6\u56CA\uFF0C\u5B9E\u6D4B\u5F88\u96BE\u53D1\u73B0 \u2014\u2014 \u73B0\u5728\u63D0\u5230\u300C\u4E3B\u6309\u94AE\u300D\u91CF\u7EA7\uFF1A
+   \u66F4\u5927\u3001\u5E26\u56FE\u6807\u3001\u9009\u4E2D\u9879\u7528\u54C1\u724C\u6A59\u6E10\u53D8 + \u6295\u5F71\uFF08\u4E0E\u7ECF\u5178\u7248\u4E3B\u6309\u94AE\u540C\u4E00\u5957\u89C6\u89C9\u8BED\u8A00\uFF09\u3002 */
+.mx-seg{ display:inline-flex; gap:3px; padding:3px; border-radius:11px; flex:none;
+  background:var(--mx-panel-2); border:1px solid var(--mx-line); box-shadow:inset 0 1px 0 rgba(255,255,255,.03); }
+.mx-segbtn{ display:inline-flex; align-items:center; gap:6px; border:0; background:transparent; color:var(--mx-dim);
+  font:inherit; font-size:13px; font-weight:650; padding:6px 14px; border-radius:8px; cursor:pointer; white-space:nowrap;
+  transition:background .15s, color .15s, box-shadow .15s, transform .12s; }
+.mx-segbtn .ico{ font-size:14px; line-height:1; }
+.mx-segbtn:hover{ color:var(--mx-text); background:rgba(127,127,127,.12); }
+.mx-segbtn.on{ background:linear-gradient(135deg,#ff8a4d,#ff6a2b); color:#fff;
+  text-shadow:0 1px 1px rgba(0,0,0,.18); box-shadow:0 4px 14px rgba(255,106,43,.35), inset 0 1px 0 rgba(255,255,255,.18); }
+.mx-segbtn:active{ transform:translateY(1px); }
+.mx-segbtn:focus-visible{ outline:2px solid var(--mx-accent); outline-offset:1px; }
+@media (prefers-color-scheme: light){
+  .mx-segbtn.on{ background:linear-gradient(135deg,#ff8a4d,#e8622a); box-shadow:0 3px 10px rgba(227,106,54,.32); }
+}
 .mx-div{ width:1px; height:18px; background:var(--mx-line); flex:none; margin:0 2px; }
 .mx-chip{ flex:none; border:1px solid var(--mx-line); background:transparent; color:var(--mx-dim); font:inherit; font-size:12px;
   padding:3px 10px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:all .13s; }
@@ -31991,9 +32003,18 @@ ${t("quoteHint")}`,
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-bar", children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-seg", role: "tablist", "aria-label": T.brand, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", role: "tab", "aria-selected": view === "cards", className: "mx-segbtn" + (view === "cards" ? " on" : ""), onClick: () => goView("cards"), children: T.viewCards }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", role: "tab", "aria-selected": view === "flow", className: "mx-segbtn" + (view === "flow" ? " on" : ""), onClick: () => goView("flow"), children: T.viewFlow }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", role: "tab", "aria-selected": view === "graph", className: "mx-segbtn" + (view === "graph" ? " on" : ""), onClick: () => goView("graph"), children: T.viewGraph })
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", role: "tab", "data-view": "cards", "aria-selected": view === "cards", className: "mx-segbtn" + (view === "cards" ? " on" : ""), onClick: () => goView("cards"), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "ico", "aria-hidden": "true", children: "\u{1F5C2}\uFE0F" }),
+            T.viewCards
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", role: "tab", "data-view": "flow", "aria-selected": view === "flow", className: "mx-segbtn" + (view === "flow" ? " on" : ""), onClick: () => goView("flow"), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "ico", "aria-hidden": "true", children: "\u{1F500}" }),
+            T.viewFlow
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", role: "tab", "data-view": "graph", "aria-selected": view === "graph", className: "mx-segbtn" + (view === "graph" ? " on" : ""), onClick: () => goView("graph"), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "ico", "aria-hidden": "true", children: "\u{1F578}\uFE0F" }),
+            T.viewGraph
+          ] })
         ] }),
         view === "cards" && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-div" }),

@@ -235,11 +235,23 @@ const MX_CSS = `
 .mx-sys i{ width:7px; height:7px; border-radius:50%; background:var(--mx-accent); flex:none; }
 .mx-bar{ flex:none; display:flex; align-items:center; gap:6px; padding:7px 12px; border-bottom:1px solid var(--mx-line-soft); overflow-x:auto; scrollbar-width:none; }
 .mx-bar::-webkit-scrollbar{ display:none; }
-.mx-seg{ display:inline-flex; gap:2px; padding:2px; border-radius:9px; background:var(--mx-panel-2); border:1px solid var(--mx-line); flex:none; }
-.mx-segbtn{ border:0; background:transparent; color:var(--mx-dim); font:inherit; font-size:12px; font-weight:600;
-  padding:4px 11px; border-radius:7px; cursor:pointer; white-space:nowrap; transition:background .14s, color .14s; }
-.mx-segbtn:hover{ color:var(--mx-text); }
-.mx-segbtn.on{ background:var(--mx-panel); color:var(--mx-text); box-shadow:0 1px 3px rgba(0,0,0,.28); }
+/* 视图切换（卡片 / 分流 / 图谱）：这三个是极简版的主导航，必须**一眼看见**。
+   之前做成了和筛选芯片同级的小胶囊，实测很难发现 —— 现在提到「主按钮」量级：
+   更大、带图标、选中项用品牌橙渐变 + 投影（与经典版主按钮同一套视觉语言）。 */
+.mx-seg{ display:inline-flex; gap:3px; padding:3px; border-radius:11px; flex:none;
+  background:var(--mx-panel-2); border:1px solid var(--mx-line); box-shadow:inset 0 1px 0 rgba(255,255,255,.03); }
+.mx-segbtn{ display:inline-flex; align-items:center; gap:6px; border:0; background:transparent; color:var(--mx-dim);
+  font:inherit; font-size:13px; font-weight:650; padding:6px 14px; border-radius:8px; cursor:pointer; white-space:nowrap;
+  transition:background .15s, color .15s, box-shadow .15s, transform .12s; }
+.mx-segbtn .ico{ font-size:14px; line-height:1; }
+.mx-segbtn:hover{ color:var(--mx-text); background:rgba(127,127,127,.12); }
+.mx-segbtn.on{ background:linear-gradient(135deg,#ff8a4d,#ff6a2b); color:#fff;
+  text-shadow:0 1px 1px rgba(0,0,0,.18); box-shadow:0 4px 14px rgba(255,106,43,.35), inset 0 1px 0 rgba(255,255,255,.18); }
+.mx-segbtn:active{ transform:translateY(1px); }
+.mx-segbtn:focus-visible{ outline:2px solid var(--mx-accent); outline-offset:1px; }
+@media (prefers-color-scheme: light){
+  .mx-segbtn.on{ background:linear-gradient(135deg,#ff8a4d,#e8622a); box-shadow:0 3px 10px rgba(227,106,54,.32); }
+}
 .mx-div{ width:1px; height:18px; background:var(--mx-line); flex:none; margin:0 2px; }
 .mx-chip{ flex:none; border:1px solid var(--mx-line); background:transparent; color:var(--mx-dim); font:inherit; font-size:12px;
   padding:3px 10px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:all .13s; }
@@ -831,9 +843,9 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
       {/* 视图 + 类型筛选 */}
       <div className="mx-bar">
         <div className="mx-seg" role="tablist" aria-label={T.brand}>
-          <button type="button" role="tab" aria-selected={view === 'cards'} className={'mx-segbtn' + (view === 'cards' ? ' on' : '')} onClick={() => goView('cards')}>{T.viewCards}</button>
-          <button type="button" role="tab" aria-selected={view === 'flow'} className={'mx-segbtn' + (view === 'flow' ? ' on' : '')} onClick={() => goView('flow')}>{T.viewFlow}</button>
-          <button type="button" role="tab" aria-selected={view === 'graph'} className={'mx-segbtn' + (view === 'graph' ? ' on' : '')} onClick={() => goView('graph')}>{T.viewGraph}</button>
+          <button type="button" role="tab" data-view="cards" aria-selected={view === 'cards'} className={'mx-segbtn' + (view === 'cards' ? ' on' : '')} onClick={() => goView('cards')}><span className="ico" aria-hidden="true">🗂️</span>{T.viewCards}</button>
+          <button type="button" role="tab" data-view="flow" aria-selected={view === 'flow'} className={'mx-segbtn' + (view === 'flow' ? ' on' : '')} onClick={() => goView('flow')}><span className="ico" aria-hidden="true">🔀</span>{T.viewFlow}</button>
+          <button type="button" role="tab" data-view="graph" aria-selected={view === 'graph'} className={'mx-segbtn' + (view === 'graph' ? ' on' : '')} onClick={() => goView('graph')}><span className="ico" aria-hidden="true">🕸️</span>{T.viewGraph}</button>
         </div>
         {view === 'cards' && (
           <>

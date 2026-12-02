@@ -203,7 +203,7 @@ const main = async () => {
     await cdp.shot(path.join(OUT, '2-minimal.png'))
 
     // ---------- 3. 极简版里的知识图谱 ----------
-    const clickedGraph = await cdp.eval(clickText('图谱'))
+    const clickedGraph = await cdp.eval('(() => { const b = document.querySelector(".mx-segbtn[data-view=graph]"); if (!b) return false; b.click(); return true })()')
     check('极简版有「图谱」入口', clickedGraph)
     // 大库首次建图是服务端重活（实测 1w+ 卡约 20s），这里轮询到出图为止，最多 60s：
     // 断言的是「最终真能画出来」，不是「几秒内画出来」。
@@ -216,7 +216,7 @@ const main = async () => {
     check('极简版的知识图谱真的画出来了（canvas 存在）', canvas > 0, 'canvas=' + canvas + '（等待 ' + (canvas > 0 ? '≤60s' : '60s 超时') + '）')
     await cdp.shot(path.join(OUT, '3-minimal-graph.png'))
     // 回到卡片列表（给下一步留一个干净状态）
-    await cdp.eval(clickText('卡片'))
+    await cdp.eval('(() => { const b = document.querySelector(".mx-segbtn[data-view=cards]"); if (!b) return false; b.click(); return true })()')
     await sleep(600)
 
     // ---------- 4. 切回经典版 ----------
@@ -307,7 +307,7 @@ const main = async () => {
     // 这里量三件事：列真的分出来了、走线跟着列数走、卡片没有被 flex 压扁（踩过：73 张挤进 520px）。
     await cdp.goto(BASE + '?ui=minimal')
     await waitFor('document.querySelectorAll(".mx-cards .mc-cardrow").length > 0', 20000)
-    await cdp.eval(`(() => { const b = [...document.querySelectorAll('.mx-segbtn')].find((x) => (x.innerText || '').trim() === '分流'); if (b) b.click(); return !!b })()`)
+    await cdp.eval(`(() => { const b = document.querySelector('.mx-segbtn[data-view=flow]'); if (b) b.click(); return !!b })()`)
     await waitFor('document.querySelectorAll(".mxf-col").length > 0', 12000)
     const flow = await cdp.eval(`(() => {
       const cols = [...document.querySelectorAll('.mxf-col')]
@@ -316,7 +316,7 @@ const main = async () => {
       const firstCard = document.querySelector('.mxf-card')
       const scroll = (sel) => { const el = cols[0] && cols[0].querySelector(sel); return el ? { sh: el.scrollHeight, ch: el.clientHeight } : null }
       return {
-        on: (document.querySelector('.mx-segbtn.on') || {}).innerText || '',
+        on: (document.querySelector('.mx-segbtn.on') || {}).dataset?.view || '',
         cols: cols.length,
         heads: cols.map((c) => (c.querySelector('.mxf-head .nm') || {}).innerText || ''),
         counts: cols.map((c) => Number((c.querySelector('.mxf-head .n') || {}).innerText) || 0),
@@ -355,11 +355,11 @@ const main = async () => {
     })()`)
     await sleep(1400)
     const afterJump = await cdp.eval(`(() => ({
-      view: (document.querySelector('.mx-segbtn.on') || {}).innerText || '',
+      view: (document.querySelector('.mx-segbtn.on') || {}).dataset?.view || '',
       cards: document.querySelectorAll('.mx-cards .mc-cardrow').length,
       activeKind: (document.querySelector('.mx-bar .mx-chip.on') || {}).innerText || '',
     }))()`)
-    check('列头「→」跳回卡片视图', jumped && afterJump.view === '卡片', 'view=' + afterJump.view + ' / cards=' + afterJump.cards + ' / kind=' + afterJump.activeKind)
+    check('列头「→」跳回卡片视图', jumped && afterJump.view === 'cards', 'view=' + afterJump.view + ' / cards=' + afterJump.cards + ' / kind=' + afterJump.activeKind)
 
     // 分列维度可切：类型 / 场景 / 机器人（2026-12-02 追加）。场景与机器人来自来源解析层，
     // 没有来源数据的卡必须落到「未标注」列 —— 不许丢卡，也不许出现空列。
