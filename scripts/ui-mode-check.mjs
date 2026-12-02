@@ -332,7 +332,9 @@ const main = async () => {
         })(),
       }
     })()`)
-    check('分流视图能打开（.mxf 有列）', !!flow && flow.cols >= 3, 'cols=' + (flow && flow.cols) + ' 列：' + (flow && flow.heads.join('/')))
+    // 列数不是固定值：只给「有卡的类型」出列。小库/单类型库（比如 Chatbot 那 84 张全是 knowledge）
+    // 只有一列是**正确行为**，所以这里只断言「至少一列 + 走线跟着列数走」。
+    check('分流视图能打开（至少一列，走线随列数）', !!flow && flow.cols >= 1, 'cols=' + (flow && flow.cols) + ' 列：' + (flow && flow.heads.join('/')))
     check('流程图走线 = 一条总线 + 每列一根（path 数 = 列数 + 1）', !!flow && flow.paths === flow.cols + 1, 'paths=' + (flow && flow.paths))
     check('列头计数与实际卡数一致（有卡的才出列）', !!flow && flow.counts.every((n) => n > 0) && flow.counts.reduce((a, b) => a + Math.min(b, 60), 0) > 0, 'counts=' + JSON.stringify(flow && flow.counts))
     check('列内卡片没有被压扁（卡片 ≥28px，标题高度 >0）', !!flow && flow.cardH >= 28 && flow.cardTitleH > 0, 'cardH=' + (flow && flow.cardH) + 'px / title=' + (flow && flow.cardTitleH) + 'px')
