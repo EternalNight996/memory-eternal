@@ -26,6 +26,7 @@ import { uiState, patchUiState, putShellCache, readShellCache } from './ui-mode.
 // 有结构化 source 用 source，没有就从 tags 前缀解析 —— 主干与 wip/source-governance 分支都能跑。
 import {
   parseSource, hasSource, sourceParts, sceneLabel, maskId,
+  cardSourceLines, userTags,
   EMPTY_FILTERS, hasFilters, filterCards, filterToQuery, collectFacets,
 } from './source-view.js'
 
@@ -261,20 +262,47 @@ const MX_CSS = `
 .mx-count{ margin-left:auto; flex:none; font-size:11px; color:var(--mx-faint); font-variant-numeric:tabular-nums; white-space:nowrap; padding-left:8px; }
 .mx-main{ flex:1; min-height:0; display:flex; flex-direction:column; }
 /* 卡片区：**1:1 用经典版**（业主 2026-12-01 决定）。
-   这里只负责「一个能滚的容器 + padding」，卡片本身、网格本身、配色全部来自经典版 CSS，
-   所以极简版的卡片与经典版逐像素一致；不要再在这里写 .mx-row 之类的第二套卡片样式。 */
-.mx-cards{ flex:1; min-height:0; overflow:auto; padding:6px 12px 40px; overscroll-behavior:contain; }
-.mx-cards .mc-grid{ margin:0; }
-/* 卡片外壳：卡片本身仍是经典版 CardRow（1:1），这里只负责在它下面挂一行「来源」。
-   没有来源数据时不渲染 .mx-src，观感与经典版完全一致。 */
-.mx-cardwrap{ display:flex; flex-direction:column; min-width:0; }
-.mx-cardwrap .mc-cardrow{ flex:1; }
-.mx-src{ display:flex; align-items:center; gap:6px; padding:3px 8px 0; min-width:0;
-  font-size:10.5px; color:var(--mx-dim); opacity:.9; }
-.mx-src-line{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.mx-src-scene{ flex:none; padding:0 6px; border-radius:999px; border:1px solid currentColor; font-size:10px; line-height:1.5; }
-.mx-src-scene.group{ color:#60a5fa; }
-.mx-src-scene.private{ color:#fbbf24; }
+   这里只负责「一个能滚的容器 + 布局参数」，卡片/网格组件全部来自经典版；
+   下面这组覆盖按「memory-eternal-card-layout.md」的规范**只在极简版生效**
+   （全部挂在 .mx-cards 作用域下，经典版不受影响）。 */
+.mx-cards{ flex:1; min-height:0; overflow:auto; padding:8px 16px 40px; overscroll-behavior:contain; }
+/* 主内容收口（规范 §3）：4K 下不无限拉满 */
+.mx-root .mx-cards > *{ max-width:1500px; margin-left:auto; margin-right:auto; }
+/* 网格：最小 360px、间距 16、≥1500 固定 3 列（规范 §2/§3；1600 宽不再挤 4 列） */
+.mx-root .mx-cards .mc-grid{ margin:6px 0 0; gap:16px; align-items:start;
+  grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); }
+@media (min-width:1500px){ .mx-root .mx-cards .mc-grid{ grid-template-columns:repeat(3, minmax(0,1fr)); } }
+@media (max-width:480px){ .mx-root .mx-cards .mc-grid{ grid-template-columns:minmax(0,1fr); gap:12px; } }
+/* 卡片本体（规范 §4/§5）：padding 16/18、圆角 14、最小高 190、标题 2 行、摘要 3 行 */
+.mx-root .mx-cards .mx-cardwrap .mc-cardrow{ padding:16px 18px; border-radius:14px; min-height:190px; gap:8px; }
+.mx-root .mx-cards .mc-v5-card-title{ font-size:13.5px; line-height:1.55; font-weight:600;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.mx-root .mx-cards .mc-v5-card-lead{ font-size:11px; line-height:1.6; display:-webkit-box;
+  -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+/* 规范 §8：卡片上最多两三个关键标签，其余进详情；不要「+9」这种角标 */
+.mx-root .mx-cards .mc-tag.more{ display:none; }
+/* 卡片外壳 = **真正的一张卡**（规范 §4/§6）：边框/底色/圆角/内边距/最小高都在这里，
+   经典版 CardRow 在内部变成「无边框的内容区」，来源两行用 margin-top:auto 贴到底部。
+   这样来源属于卡片本身，而不是浮在卡片外面的注脚。 */
+.mx-cardwrap{ display:flex; flex-direction:column; min-width:0; box-sizing:border-box;
+  padding:16px 18px; border:1px solid var(--mx-line); border-radius:14px; min-height:190px;
+  background:var(--mx-panel); transition:border-color .13s, box-shadow .13s, transform .13s; }
+.mx-cardwrap:hover{ border-color:var(--mx-accent); box-shadow:0 10px 30px rgba(0,0,0,.28); }
+.mx-root .mx-cards .mx-cardwrap .mc-cardrow{ padding:0; border:0; border-radius:0; background:transparent;
+  min-height:0; box-shadow:none; gap:8px; flex:1; }
+.mx-root .mx-cards .mx-cardwrap .mc-cardrow:hover{ border:0; box-shadow:none; transform:none; }
+.mx-src{ display:flex; flex-direction:column; gap:4px; margin-top:auto; padding:8px 0 0;
+  font-size:11px; line-height:1.5; color:var(--mx-dim); min-width:0; }
+.mx-src-l1{ display:flex; align-items:center; gap:5px; min-width:0; }
+.mx-src-l1 > *, .mx-src-l2 > *{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mx-src-l1 b{ font-weight:600; color:var(--mx-text); }
+.mx-src-dot{ width:6px; height:6px; border-radius:50%; flex:0 0 auto; background:#9fd0ff; }
+.mx-src-dot.group{ background:#39d98a; }
+.mx-src-scope{ flex:0 0 auto; padding:0 6px; border-radius:4px; font-size:9px; line-height:1.6;
+  background:rgba(90,169,255,.12); color:#9fd0ff; }
+.mx-src-scope.group{ background:rgba(57,217,138,.10); color:#8fe3b8; }
+.mx-src-sep{ flex:0 0 auto; opacity:.45; }
+.mx-src-l2{ display:flex; align-items:center; gap:5px; min-width:0; font-size:10.5px; opacity:.9; }
 /* 来源筛选面板：展开在筛选条下面（不是浮层 —— 窄屏不被裁、不遮挡卡片） */
 .mx-srcbar{ flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px;
   padding:8px 12px; border-bottom:1px solid var(--mx-line-soft); background:var(--mx-panel); }
@@ -812,9 +840,11 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
 
   return (
     <div className="mx-root memory-eternal-root me-v5" data-skin="default" data-ui-mode="minimal">
-      <style>{MX_CSS}</style>
-      {/* 卡片区 1:1 用经典版：同一份样式表（卡片 / 网格 / 皮肤变量都在里面）。只注入一次。 */}
+      {/* 卡片区 1:1 用经典版：同一份样式表（卡片 / 网格 / 皮肤变量都在里面）。只注入一次。
+          ⚠ 顺序不能反：极简版对卡片/网格的覆盖（规范：360px 最小宽、16 间距、16/18 内边距…）
+          必须排在经典 CSS **之后**，否则同特异性下会被经典版规则覆盖（实测被压回 297px/11px）。 */}
       <style>{CLASSIC_CSS}</style>
+      <style>{MX_CSS}</style>
 
       {/* 顶部栏：LOGO + 记忆库 + [经典版|极简版] + 搜索 + 本地 · 版本 */}
       <header className="mx-top">
@@ -930,13 +960,15 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
             <>
               <div className="mc-grid">
                 {cards.map((card) => {
-                  const src = parseSource(card)
-                  const parts = sourceParts(src, { zh: lang === 'zh' })
-                  const sc = sceneLabel(src, lang === 'zh')
+                  // 来源固定两行（规范 §6）：场景 · 发送者 · 机器人 / QQ · 会话|群
+                  const srcLine = cardSourceLines(card, { zh: lang === 'zh' })
+                  // 卡片上**不渲染来源标签**（规范 §7：不许出现 #host:bot_… / #memtype:daily），
+                  // 但详情仍用原始 card（完整来源在详情里看）。这里只换一份投影给 CardRow。
+                  const cardView = { ...card, tags: userTags(card) }
                   return (
                     <div className="mx-cardwrap" key={card.path}>
                       <CardRow
-                        card={card}
+                        card={cardView}
                         t={t}
                         query={query.trim()}
                         onOpen={openCard}
@@ -947,11 +979,26 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
                         onCore={changeKind}
                         links={connMap[card.path] || 0}
                       />
-                      {/* 来源行：有来源数据才占位（老库/未写来源标签时保持「和经典版一样」的观感） */}
-                      {parts.length > 0 && (
-                        <div className="mx-src" title={parts.join(' · ')}>
-                          {sc.text && <span className={'mx-src-scene ' + sc.tone}>{sc.text}</span>}
-                          <span className="mx-src-line">{parts.join(' · ')}</span>
+                      {/* 来源：有来源数据才占位（老库/未写来源标签时保持「和经典版一样」的观感）。
+                          title 放完整串（含完整 session / person），卡片上只显示末尾 id —— 规范 §7。 */}
+                      {srcLine.has && (
+                        <div className="mx-src" title={[srcLine.line1Text, srcLine.line2Text].filter(Boolean).join(' / ')}>
+                          <div className="mx-src-l1">
+                            {srcLine.scopeLabel && <span className={'mx-src-dot ' + srcLine.tone} aria-hidden="true" />}
+                            {srcLine.scopeLabel && <span className={'mx-src-scope ' + srcLine.tone}>{srcLine.scopeLabel}</span>}
+                            {srcLine.person && <><span className="mx-src-sep">·</span><b>{srcLine.person}</b></>}
+                            {srcLine.bot && <><span className="mx-src-sep">·</span><span>{srcLine.bot}</span></>}
+                          </div>
+                          {srcLine.line2.length > 0 && (
+                            <div className="mx-src-l2">
+                              {srcLine.line2.map((seg, i) => (
+                                <span key={seg} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                  {i > 0 && <span className="mx-src-sep">·</span>}
+                                  <span>{seg}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>

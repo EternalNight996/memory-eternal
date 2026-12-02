@@ -15,7 +15,7 @@
 
 /** 解析结果里允许出现的键（顺序也是详情里展示的顺序）。 */
 export const SOURCE_KEYS = [
-  'hostId', 'bot', 'platform', 'agent', 'person', 'nick',
+  'hostId', 'bot', 'botName', 'platform', 'agent', 'person', 'nick',
   'session', 'scope', 'visibility', 'group', 'replyTo', 'memtype',
 ]
 
@@ -38,6 +38,9 @@ function tagToField(tag) {
     return ['bot', rest]
   }
   if (key === 'bot') return ['bot', rest]
+  // 机器人**展示名**（卡片上要显示「小梦」这种名字，而不是 bot_xxx 的截断串）。
+  // 约定：`bot_name:小梦`（或结构化 source.botName）；没有就只在列表里省掉这一段。
+  if (key === 'bot_name' || key === 'botname') return ['botName', rest]
   if (key === 'platform') return ['platform', rest]
   if (key === 'agent') return ['agent', rest]
   if (key === 'person') return ['person', rest]
@@ -141,6 +144,68 @@ export function sourceParts(src, { zh = true, mask = true } = {}) {
   if (sc.text) out.push(sc.text + (src.group ? ' ' + M(src.group) : ''))
   if (src.replyTo) out.push((zh ? '回复 ' : 'reply ') + M(src.replyTo))
   return out
+}
+
+/** 取路径末段：`qq:private:2472674814` → `2472674814`（卡片上不铺完整会话串）。 */
+function lastSeg(v) {
+  const s = String(v || '')
+  if (!s) return ''
+  const parts = s.split(':').filter(Boolean)
+  return parts.length ? parts[parts.length - 1] : s
+}
+
+/**
+ * 卡片底部的**两行**来源信息（规范：D:\Chatbot\docs\memory-eternal-card-layout.md §6）。
+ *
+ * ```
+ * 💬 私聊 · 散修道人 · 小梦
+ * QQ 2147314156 · 会话 2472674814
+ *
+ * 👥 群聊 · 散修道人 · 小梦
+ * QQ 2147314156 · 群 984074316
+ * ```
+ *
+ * 规范里的硬约束（都在这里落实，别在组件里再写一遍）：
+ *   · 卡片上**不**出现原始 tag 前缀（`#host:bot_…` / `#memtype:daily`）；
+ *   · 机器人只显示 `botName`（如「小梦」），**绝不**显示 `bot_xxx` 截断串；
+ *   · 会话只显示末尾 id（`会话 2472674814`），不显示完整 `qq:private:…`；
+ *   · QQ 用机器人账号（agent，去掉 `qq:` 前缀），与需求文档的示例一致。
+ *
+ * @returns {{has:boolean, tone:'private'|'group'|'', scopeLabel:string, person:string, bot:string,
+ *            line1:string[], line2:string[], line1Text:string, line2Text:string}}
+ */
+export function cardSourceLines(card, { zh = true } = {}) {
+  const src = parseSource(card)
+  const tone = sceneLabel(src, zh).tone // '' | 'group' | 'private'
+  const scopeLabel = sceneLabel(src, zh).text
+  // 发送者：昵称优先，其次 person id（两者都没有就不显示这一段）
+  const person = String(src.nick || src.person || '')
+  // 机器人：只要展示名，不要 id（规范 §7 明确禁止 bot_…25b 这种串）
+  const bot = String(src.botName || '')
+  // QQ：机器人账号
+  const agentQq = String(src.agent || '').replace(/^qq:/i, '').trim()
+  // 会话 / 群：私聊给「会话 <id>」，群聊给「群 <gid>」
+  const refLabel = tone === 'group' ? (zh ? '群' : 'group') : (zh ? '会话' : 'session')
+  const refValue = tone === 'group'
+    ? (String(src.group || '') || lastSeg(src.session))
+    : (lastSeg(src.session) || String(src.person || ''))
+
+  const line1 = [scopeLabel, person, bot].filter(Boolean)
+  const line2 = []
+  if (agentQq) line2.push((zh ? 'QQ ' : 'QQ ') + agentQq)
+  if (refValue) line2.push(refLabel + ' ' + refValue)
+
+  return {
+    has: line1.length > 0 || line2.length > 0,
+    tone,
+    scopeLabel,
+    person,
+    bot,
+    line1,
+    line2,
+    line1Text: line1.join(' · '),
+    line2Text: line2.join(' · '),
+  }
 }
 
 /* ------------------------------------------------------------------ *

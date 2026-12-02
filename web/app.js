@@ -17628,7 +17628,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.57.0-beta.5" : "";
+  var CLIENT_VERSION = true ? "0.57.0-beta.6" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react3.useState)("");
     const runCmd = "dsh-memory tui";
@@ -17909,7 +17909,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-02T11:52:43+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-02T13:54:50+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react3.useState)(0);
@@ -30824,6 +30824,7 @@ ${t("quoteHint")}`,
   var SOURCE_KEYS = [
     "hostId",
     "bot",
+    "botName",
     "platform",
     "agent",
     "person",
@@ -30835,6 +30836,7 @@ ${t("quoteHint")}`,
     "replyTo",
     "memtype"
   ];
+  var TYPE_KEY_PREFIXES2 = ["knowledge-type:", "skill-type:"];
   function tagToField(tag) {
     const s = String(tag || "");
     const i = s.indexOf(":");
@@ -30848,6 +30850,7 @@ ${t("quoteHint")}`,
       return ["bot", rest];
     }
     if (key === "bot") return ["bot", rest];
+    if (key === "bot_name" || key === "botname") return ["botName", rest];
     if (key === "platform") return ["platform", rest];
     if (key === "agent") return ["agent", rest];
     if (key === "person") return ["person", rest];
@@ -30861,6 +30864,10 @@ ${t("quoteHint")}`,
     return null;
   }
   __name(tagToField, "tagToField");
+  function isSourceTag(tag) {
+    return !!tagToField(tag);
+  }
+  __name(isSourceTag, "isSourceTag");
   function parseSource(card) {
     const out = {};
     const src = card && card.source && typeof card.source === "object" ? card.source : null;
@@ -30885,10 +30892,16 @@ ${t("quoteHint")}`,
     return out;
   }
   __name(parseSource, "parseSource");
-  function hasSource(src) {
-    return !!src && Object.keys(src).length > 0;
+  function userTags(card) {
+    const tags = Array.isArray(card && card.tags) ? card.tags : [];
+    return tags.filter((x) => {
+      const s = String(x || "");
+      if (!s) return false;
+      if (isSourceTag(s)) return false;
+      return !TYPE_KEY_PREFIXES2.some((p) => s.toLowerCase().startsWith(p.toLowerCase()));
+    });
   }
-  __name(hasSource, "hasSource");
+  __name(userTags, "userTags");
   function maskId(id) {
     const s = String(id || "");
     if (s.length <= 6) return s;
@@ -30905,21 +30918,39 @@ ${t("quoteHint")}`,
     return { tone: "group", text: zh ? "\u7FA4\u804A" : "group" };
   }
   __name(sceneLabel, "sceneLabel");
-  function sourceParts(src, { zh = true, mask = true } = {}) {
-    if (!hasSource(src)) return [];
-    const M = /* @__PURE__ */ __name((v) => mask ? maskId(v) : String(v), "M");
-    const out = [];
-    if (src.platform) out.push(src.platform);
-    if (src.bot) out.push((zh ? "\u673A\u5668\u4EBA " : "bot ") + M(src.bot));
-    if (src.agent) out.push((zh ? "\u8D26\u53F7 " : "agent ") + M(src.agent));
-    if (src.person) out.push((src.nick ? src.nick + " " : "") + M(src.person));
-    if (src.session) out.push(M(src.session));
-    const sc = sceneLabel(src, zh);
-    if (sc.text) out.push(sc.text + (src.group ? " " + M(src.group) : ""));
-    if (src.replyTo) out.push((zh ? "\u56DE\u590D " : "reply ") + M(src.replyTo));
-    return out;
+  function lastSeg(v) {
+    const s = String(v || "");
+    if (!s) return "";
+    const parts = s.split(":").filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : s;
   }
-  __name(sourceParts, "sourceParts");
+  __name(lastSeg, "lastSeg");
+  function cardSourceLines(card, { zh = true } = {}) {
+    const src = parseSource(card);
+    const tone = sceneLabel(src, zh).tone;
+    const scopeLabel = sceneLabel(src, zh).text;
+    const person = String(src.nick || src.person || "");
+    const bot = String(src.botName || "");
+    const agentQq = String(src.agent || "").replace(/^qq:/i, "").trim();
+    const refLabel = tone === "group" ? zh ? "\u7FA4" : "group" : zh ? "\u4F1A\u8BDD" : "session";
+    const refValue = tone === "group" ? String(src.group || "") || lastSeg(src.session) : lastSeg(src.session) || String(src.person || "");
+    const line1 = [scopeLabel, person, bot].filter(Boolean);
+    const line2 = [];
+    if (agentQq) line2.push((zh ? "QQ " : "QQ ") + agentQq);
+    if (refValue) line2.push(refLabel + " " + refValue);
+    return {
+      has: line1.length > 0 || line2.length > 0,
+      tone,
+      scopeLabel,
+      person,
+      bot,
+      line1,
+      line2,
+      line1Text: line1.join(" \xB7 "),
+      line2Text: line2.join(" \xB7 ")
+    };
+  }
+  __name(cardSourceLines, "cardSourceLines");
   var EMPTY_FILTERS = { bot: "", person: "", session: "", scene: "", memtype: "" };
   function hasFilters(f = EMPTY_FILTERS) {
     return !!(f && (f.bot || f.person || f.session || f.scene || f.memtype));
@@ -31486,20 +31517,47 @@ ${t("quoteHint")}`,
 .mx-count{ margin-left:auto; flex:none; font-size:11px; color:var(--mx-faint); font-variant-numeric:tabular-nums; white-space:nowrap; padding-left:8px; }
 .mx-main{ flex:1; min-height:0; display:flex; flex-direction:column; }
 /* \u5361\u7247\u533A\uFF1A**1:1 \u7528\u7ECF\u5178\u7248**\uFF08\u4E1A\u4E3B 2026-12-01 \u51B3\u5B9A\uFF09\u3002
-   \u8FD9\u91CC\u53EA\u8D1F\u8D23\u300C\u4E00\u4E2A\u80FD\u6EDA\u7684\u5BB9\u5668 + padding\u300D\uFF0C\u5361\u7247\u672C\u8EAB\u3001\u7F51\u683C\u672C\u8EAB\u3001\u914D\u8272\u5168\u90E8\u6765\u81EA\u7ECF\u5178\u7248 CSS\uFF0C
-   \u6240\u4EE5\u6781\u7B80\u7248\u7684\u5361\u7247\u4E0E\u7ECF\u5178\u7248\u9010\u50CF\u7D20\u4E00\u81F4\uFF1B\u4E0D\u8981\u518D\u5728\u8FD9\u91CC\u5199 .mx-row \u4E4B\u7C7B\u7684\u7B2C\u4E8C\u5957\u5361\u7247\u6837\u5F0F\u3002 */
-.mx-cards{ flex:1; min-height:0; overflow:auto; padding:6px 12px 40px; overscroll-behavior:contain; }
-.mx-cards .mc-grid{ margin:0; }
-/* \u5361\u7247\u5916\u58F3\uFF1A\u5361\u7247\u672C\u8EAB\u4ECD\u662F\u7ECF\u5178\u7248 CardRow\uFF081:1\uFF09\uFF0C\u8FD9\u91CC\u53EA\u8D1F\u8D23\u5728\u5B83\u4E0B\u9762\u6302\u4E00\u884C\u300C\u6765\u6E90\u300D\u3002
-   \u6CA1\u6709\u6765\u6E90\u6570\u636E\u65F6\u4E0D\u6E32\u67D3 .mx-src\uFF0C\u89C2\u611F\u4E0E\u7ECF\u5178\u7248\u5B8C\u5168\u4E00\u81F4\u3002 */
-.mx-cardwrap{ display:flex; flex-direction:column; min-width:0; }
-.mx-cardwrap .mc-cardrow{ flex:1; }
-.mx-src{ display:flex; align-items:center; gap:6px; padding:3px 8px 0; min-width:0;
-  font-size:10.5px; color:var(--mx-dim); opacity:.9; }
-.mx-src-line{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.mx-src-scene{ flex:none; padding:0 6px; border-radius:999px; border:1px solid currentColor; font-size:10px; line-height:1.5; }
-.mx-src-scene.group{ color:#60a5fa; }
-.mx-src-scene.private{ color:#fbbf24; }
+   \u8FD9\u91CC\u53EA\u8D1F\u8D23\u300C\u4E00\u4E2A\u80FD\u6EDA\u7684\u5BB9\u5668 + \u5E03\u5C40\u53C2\u6570\u300D\uFF0C\u5361\u7247/\u7F51\u683C\u7EC4\u4EF6\u5168\u90E8\u6765\u81EA\u7ECF\u5178\u7248\uFF1B
+   \u4E0B\u9762\u8FD9\u7EC4\u8986\u76D6\u6309\u300Cmemory-eternal-card-layout.md\u300D\u7684\u89C4\u8303**\u53EA\u5728\u6781\u7B80\u7248\u751F\u6548**
+   \uFF08\u5168\u90E8\u6302\u5728 .mx-cards \u4F5C\u7528\u57DF\u4E0B\uFF0C\u7ECF\u5178\u7248\u4E0D\u53D7\u5F71\u54CD\uFF09\u3002 */
+.mx-cards{ flex:1; min-height:0; overflow:auto; padding:8px 16px 40px; overscroll-behavior:contain; }
+/* \u4E3B\u5185\u5BB9\u6536\u53E3\uFF08\u89C4\u8303 \xA73\uFF09\uFF1A4K \u4E0B\u4E0D\u65E0\u9650\u62C9\u6EE1 */
+.mx-root .mx-cards > *{ max-width:1500px; margin-left:auto; margin-right:auto; }
+/* \u7F51\u683C\uFF1A\u6700\u5C0F 360px\u3001\u95F4\u8DDD 16\u3001\u22651500 \u56FA\u5B9A 3 \u5217\uFF08\u89C4\u8303 \xA72/\xA73\uFF1B1600 \u5BBD\u4E0D\u518D\u6324 4 \u5217\uFF09 */
+.mx-root .mx-cards .mc-grid{ margin:6px 0 0; gap:16px; align-items:start;
+  grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); }
+@media (min-width:1500px){ .mx-root .mx-cards .mc-grid{ grid-template-columns:repeat(3, minmax(0,1fr)); } }
+@media (max-width:480px){ .mx-root .mx-cards .mc-grid{ grid-template-columns:minmax(0,1fr); gap:12px; } }
+/* \u5361\u7247\u672C\u4F53\uFF08\u89C4\u8303 \xA74/\xA75\uFF09\uFF1Apadding 16/18\u3001\u5706\u89D2 14\u3001\u6700\u5C0F\u9AD8 190\u3001\u6807\u9898 2 \u884C\u3001\u6458\u8981 3 \u884C */
+.mx-root .mx-cards .mx-cardwrap .mc-cardrow{ padding:16px 18px; border-radius:14px; min-height:190px; gap:8px; }
+.mx-root .mx-cards .mc-v5-card-title{ font-size:13.5px; line-height:1.55; font-weight:600;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.mx-root .mx-cards .mc-v5-card-lead{ font-size:11px; line-height:1.6; display:-webkit-box;
+  -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+/* \u89C4\u8303 \xA78\uFF1A\u5361\u7247\u4E0A\u6700\u591A\u4E24\u4E09\u4E2A\u5173\u952E\u6807\u7B7E\uFF0C\u5176\u4F59\u8FDB\u8BE6\u60C5\uFF1B\u4E0D\u8981\u300C+9\u300D\u8FD9\u79CD\u89D2\u6807 */
+.mx-root .mx-cards .mc-tag.more{ display:none; }
+/* \u5361\u7247\u5916\u58F3 = **\u771F\u6B63\u7684\u4E00\u5F20\u5361**\uFF08\u89C4\u8303 \xA74/\xA76\uFF09\uFF1A\u8FB9\u6846/\u5E95\u8272/\u5706\u89D2/\u5185\u8FB9\u8DDD/\u6700\u5C0F\u9AD8\u90FD\u5728\u8FD9\u91CC\uFF0C
+   \u7ECF\u5178\u7248 CardRow \u5728\u5185\u90E8\u53D8\u6210\u300C\u65E0\u8FB9\u6846\u7684\u5185\u5BB9\u533A\u300D\uFF0C\u6765\u6E90\u4E24\u884C\u7528 margin-top:auto \u8D34\u5230\u5E95\u90E8\u3002
+   \u8FD9\u6837\u6765\u6E90\u5C5E\u4E8E\u5361\u7247\u672C\u8EAB\uFF0C\u800C\u4E0D\u662F\u6D6E\u5728\u5361\u7247\u5916\u9762\u7684\u6CE8\u811A\u3002 */
+.mx-cardwrap{ display:flex; flex-direction:column; min-width:0; box-sizing:border-box;
+  padding:16px 18px; border:1px solid var(--mx-line); border-radius:14px; min-height:190px;
+  background:var(--mx-panel); transition:border-color .13s, box-shadow .13s, transform .13s; }
+.mx-cardwrap:hover{ border-color:var(--mx-accent); box-shadow:0 10px 30px rgba(0,0,0,.28); }
+.mx-root .mx-cards .mx-cardwrap .mc-cardrow{ padding:0; border:0; border-radius:0; background:transparent;
+  min-height:0; box-shadow:none; gap:8px; flex:1; }
+.mx-root .mx-cards .mx-cardwrap .mc-cardrow:hover{ border:0; box-shadow:none; transform:none; }
+.mx-src{ display:flex; flex-direction:column; gap:4px; margin-top:auto; padding:8px 0 0;
+  font-size:11px; line-height:1.5; color:var(--mx-dim); min-width:0; }
+.mx-src-l1{ display:flex; align-items:center; gap:5px; min-width:0; }
+.mx-src-l1 > *, .mx-src-l2 > *{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mx-src-l1 b{ font-weight:600; color:var(--mx-text); }
+.mx-src-dot{ width:6px; height:6px; border-radius:50%; flex:0 0 auto; background:#9fd0ff; }
+.mx-src-dot.group{ background:#39d98a; }
+.mx-src-scope{ flex:0 0 auto; padding:0 6px; border-radius:4px; font-size:9px; line-height:1.6;
+  background:rgba(90,169,255,.12); color:#9fd0ff; }
+.mx-src-scope.group{ background:rgba(57,217,138,.10); color:#8fe3b8; }
+.mx-src-sep{ flex:0 0 auto; opacity:.45; }
+.mx-src-l2{ display:flex; align-items:center; gap:5px; min-width:0; font-size:10.5px; opacity:.9; }
 /* \u6765\u6E90\u7B5B\u9009\u9762\u677F\uFF1A\u5C55\u5F00\u5728\u7B5B\u9009\u6761\u4E0B\u9762\uFF08\u4E0D\u662F\u6D6E\u5C42 \u2014\u2014 \u7A84\u5C4F\u4E0D\u88AB\u88C1\u3001\u4E0D\u906E\u6321\u5361\u7247\uFF09 */
 .mx-srcbar{ flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px;
   padding:8px 12px; border-bottom:1px solid var(--mx-line-soft); background:var(--mx-panel); }
@@ -31970,8 +32028,8 @@ ${t("quoteHint")}`,
     const version2 = overview && (overview.pkgVersion || overview.version) || "";
     const hasNarrowing = !!(String(query || "").trim() || tag || kind && kind !== "all");
     return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-root memory-eternal-root me-v5", "data-skin": "default", "data-ui-mode": "minimal", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("style", { children: MX_CSS }),
       /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("style", { children: CSS }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("style", { children: MX_CSS }),
       /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("header", { className: "mx-top", children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "mx-brand", children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("img", { className: "mx-logo", src: icon_default, alt: "" }),
@@ -32107,14 +32165,13 @@ ${t("quoteHint")}`,
           hasNarrowing && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn", onClick: clearFilters, children: T.clear })
         ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-grid", children: cards.map((card) => {
-            const src = parseSource(card);
-            const parts = sourceParts(src, { zh: lang === "zh" });
-            const sc = sceneLabel(src, lang === "zh");
+            const srcLine = cardSourceLines(card, { zh: lang === "zh" });
+            const cardView = { ...card, tags: userTags(card) };
             return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-cardwrap", children: [
               /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
                 CardRow,
                 {
-                  card,
+                  card: cardView,
                   t,
                   query: query.trim(),
                   onOpen: openCard,
@@ -32126,9 +32183,23 @@ ${t("quoteHint")}`,
                   links: connMap[card.path] || 0
                 }
               ),
-              parts.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-src", title: parts.join(" \xB7 "), children: [
-                sc.text && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-scene " + sc.tone, children: sc.text }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-line", children: parts.join(" \xB7 ") })
+              srcLine.has && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-src", title: [srcLine.line1Text, srcLine.line2Text].filter(Boolean).join(" / "), children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-src-l1", children: [
+                  srcLine.scopeLabel && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-dot " + srcLine.tone, "aria-hidden": "true" }),
+                  srcLine.scopeLabel && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-scope " + srcLine.tone, children: srcLine.scopeLabel }),
+                  srcLine.person && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-sep", children: "\xB7" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("b", { children: srcLine.person })
+                  ] }),
+                  srcLine.bot && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-sep", children: "\xB7" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: srcLine.bot })
+                  ] })
+                ] }),
+                srcLine.line2.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-src-l2", children: srcLine.line2.map((seg, i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: 5 }, children: [
+                  i > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-sep", children: "\xB7" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: seg })
+                ] }, seg)) })
               ] })
             ] }, card.path);
           }) }),
