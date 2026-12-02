@@ -22,6 +22,10 @@ import { TOKENS_CSS, COMPONENTS_CSS, space } from './ui/design-tokens.js'
 import { Btn, Status, EmptyState, ErrorBar, Skeleton, Hint, Avatar, AccountBadge } from './ui/components.js'
 import { auditMatches } from './audit-filter.js'
 import { versionCardState } from './version-state.js'
+// 界面模式（经典版 / 极简版）：URL(?ui=) > localStorage(me-ui-mode) > 默认。
+// 两套模板（本文件 / minimal.tsx）共用这一份状态与首屏缓存，切换时不重新拉数据。
+import { uiState, patchUiState, putShellCache } from './ui-mode.js'
+import { UiModeSwitch } from './ui-switch.jsx'
 // issue #55：卡片时间一律按运行环境本地时区显示（DB 里存的是 UTC ISO，不能直接 slice）
 import { localDateKey, localDateTime, localClock, toLocalDate } from './datetime.js'
 // 「反馈异常」纯函数层（与宿主/独立 web 共用同一套脱敏与预填逻辑）
@@ -279,7 +283,10 @@ function saveCloudConn(c) {
  * 否则两边互相覆盖：服务端有正确值，客户端拿自己的空值回写，一次就抹掉。
  */
 function commitCloudConn(c, extra) {
-  const merged = { ...readCloudConn(), ...c }
+  // `extra` 不是装饰：调用方用它带 explicitMode / 不落盘标记。
+  // 历史 bug（issue #72 之后的 2026-12-01 排查）：这里把 extra 声明了却没合并，
+  // 于是「显式登出/切换」永远发不出 explicitMode，服务端的令牌守卫把新令牌当成旧页面回写丢掉。
+  const merged = { ...readCloudConn(), ...c, ...(extra || {}) }
   saveCloudConn(merged)
   try { syncCloudConnToServer(merged) } catch { /* 网络失败不影响本地 */ }
   applyCloudConn(merged, { noSync: true })   // 前缀已经应用过，别再回写
@@ -295,10 +302,16 @@ function commitCloudConn(c, extra) {
  */
 function syncCloudConnToServer(conn) {
   try {
+    // 显式标记必须转发：服务端的令牌守卫只认这两个标记，收不到就会把新令牌当成
+    // 旧页面的回写丢掉（2026-12-01 实测的死锁：登录成功但本地文件里还是旧 token）。
+    // 只发 true，不发 false —— 别把「非显式」的写入也变成显式。
+    const flags = {}
+    if (conn && conn.explicitMode === true) flags.explicitMode = true
+    if (conn && conn.tokenRotated === true) flags.tokenRotated = true
     fetchLocal('/cloud/conn', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ conn: { mode: conn.mode, url: conn.url, token: conn.token, active: conn.active, owner: conn.owner || '', deviceId: DEVICE_ID } }),
+      body: JSON.stringify({ conn: { mode: conn.mode, url: conn.url, token: conn.token, active: conn.active, owner: conn.owner || '', deviceId: DEVICE_ID, ...flags } }),
     }).catch(() => { /* 同步失败不影响本地使用 */ })
   } catch { /* 忽略 */ }
 }
@@ -322,7 +335,11 @@ function applyCloudConn(c, opts) {
 let API_TARGET_URL = ''
 
 /** 当前请求**实际**打到哪：空 = 本机，否则是云端基址。 */
-function getApiTarget() { return String(API_TARGET_URL || '') }
+/**
+ * 当前请求前缀指向哪个数据源（云端绝对地址 / 空=本机）。
+ * 导出的原因：极简版要按真实数据源标「本地 / 云端」，不能写死本地（云端模式下那样会骗人）。
+ */
+export function getApiTarget() { return String(API_TARGET_URL || '') }
 
 /**
  * 测试云端连接（模块级，**顶栏切换器与设置页共用**）。
@@ -503,6 +520,9 @@ function saveCloudCredentials({ url, token, owner, profile } = {}) {
     profile: profile || prev.profile || null,
     lastError: '',
     lastCheckAt: Date.now(),
+    // 登录 = 用户拿到**新**令牌，必须能覆盖 24h 内的旧令牌。
+    // 只放开令牌这一条守卫；降级与 deviceId 守卫不受影响。
+    tokenRotated: true,
     // mode 保持原值（登录不等于切换数据源）；
     // 但 active **不能被登录顺手打成 false** —— 否则登录完永远切不过去。
     // 登录意味着"用户要用云端"，所以这里直接置 true；
@@ -2204,6 +2224,10 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   starAskNever: '不再提示',
   tabConfig: '记忆配置',
   configPageSub: '写入、路由、审核与服务的本地配置',
+  uiModeLabel: '界面模式',
+  uiModeClassic: '经典版',
+  uiModeMinimal: '极简版',
+  uiModeHint: '切换界面模式：经典版保留全部模块，极简版只留搜索 / 列表 / 详情 / 图谱；切换不刷新页面、不改数据、不丢当前搜索',
   paneGeneral: '通用',
   paneMemory: '记忆',
   paneExperimental: '实验性',
@@ -3763,6 +3787,10 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   starAskNever: "Don't ask again",
   tabConfig: 'Memory Config',
   configPageSub: 'Local write, routing, audit and service settings',
+  uiModeLabel: 'UI mode',
+  uiModeClassic: 'Classic',
+  uiModeMinimal: 'Minimal',
+  uiModeHint: 'Switch UI: Classic keeps every module, Minimal keeps search / list / detail / graph only. Switching does not reload the page, touch data or drop your search',
   paneGeneral: 'General',
   paneMemory: 'Memory',
   paneExperimental: 'Experimental',
@@ -4433,7 +4461,9 @@ const CHARM_ART = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns='http:/
 // 为什么写成模板内插而不是 `TOKENS_CSS + COMPONENTS_CSS + \`…\``：
 // 测试（issue-46-overlay / window-controls）靠 `const CSS = \`` 这个锚点取「真正注入 <style> 的那段」，
 // 前缀一挪锚点就取空、守卫静默失效。内插既保持注入顺序（令牌 → 组件 → 本文件规则），又不破坏锚点。
-const CSS = `
+// 经典版整套样式。**导出**给极简版用：业主定的方案是「极简版的卡片 1:1 用经典版」，
+// 那就连同一份 CSS 一起复用 —— 卡片长得一模一样才是真的 1:1（自己重写一套必然走形）。
+export const CSS = `
 ${TOKENS_CSS}
 ${COMPONENTS_CSS}
 /* 次按钮的「已选中」态：分段选择（待审/已驳回、模板选择）以前借用 me-on 冒充主按钮，
@@ -7530,7 +7560,11 @@ const CLOUD_DOMAINS_FALLBACK = { memUrl: 'https://mem.mengbot.com.cn', accountsU
  */
 let cloudDomainsRef = { ...CLOUD_DOMAINS_FALLBACK }
 
-function MemoryLibraryInner({ t, inModal, onClose }) {
+function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLang }) {
+  // 极简版切换：uiMode / onSwitchUiMode 由入口（src/web/index.jsx）注入——
+  // 两套模板都只是「被挂载的一方」，谁能切谁由入口决定，组件内部不自己改路由。
+  const mode = uiMode === 'minimal' ? 'minimal' : 'classic'
+  const lang = uiLang === 'en' ? 'en' : 'zh'
   // 两种前缀都认：host 加载 UI 的静态路径可能是旧的 /memory-eternal/api/ui/app，
   // 也可能是统一后的 /api/ui/app —— 只认一种会在另一种下判错“不是宿主内”，从而隐藏云端入口。
   const inHost = typeof window !== 'undefined' && (!!window.__DSH_BOOT__
@@ -7561,14 +7595,16 @@ function MemoryLibraryInner({ t, inModal, onClose }) {
   const [loading, setLoading] = useState(true)
   const [capHealth, setCapHealth] = useState(null)
   const [error, setError] = useState('')
-  const [kind, setKind] = useState('all')
+  // 类型筛选同样走交接棒：从极简版切回来时保持刚才选中的类型
+  const [kind, setKind] = useState(() => (uiState.kind && uiState.kind !== 'all' ? uiState.kind : 'all'))
   // 搜索词也支持深链：?tab=cards&q=火绒 打开就直接是一份结果，便于分享与排障。
+  // 从极简版切回来时，URL 里没有 q → 用交接棒里的搜索词，保证「切回去还看得见刚才搜的东西」。
   const [query, setQuery] = useState(() => {
     try {
       const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('q')
       if (q) return String(q).slice(0, 200)
     } catch { /* 忽略 */ }
-    return ''
+    return String(uiState.query || '')
   })
   const [agentFilter, setAgentFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -7585,7 +7621,7 @@ function MemoryLibraryInner({ t, inModal, onClose }) {
     })
   }, [])
   // 标签筛选（点击芯片即筛，可与搜索/类型/状态叠加）
-  const [tagPick, setTagPick] = useState('')
+  const [tagPick, setTagPick] = useState(() => String(uiState.tag || ''))
   // 'cards' | 'graph' | 'news' | 'stats' | 'audit' | 'optimize' | 'config' | 'terminal'
   const [view, setView] = useState(() => {
     // 换库会重挂载本组件：先认「切库前停在哪一页」，否则用户切个库就被弹回卡片列表
@@ -7595,6 +7631,8 @@ function MemoryLibraryInner({ t, inModal, onClose }) {
       const map = { cards: 'cards', graph: 'graph', news: 'news', usage: 'stats', stats: 'stats', audit: 'audit', recycle: 'optimize', optimize: 'optimize', config: 'config', terminal: 'terminal' }
       if (tab && map[tab]) return map[tab] // 深链：?tab=audit / config / graph / usage / recycle
     } catch {}
+    // 从极简版切回来：认极简版停在哪个视图（cards / graph），别的值不猜
+    if (uiState.view === 'graph' || uiState.view === 'cards') return uiState.view
     return 'cards'
   })
   // 记住当前页：切库 → 子树重挂载 → 回到同一页（而不是「切完库像被踢出门」）
@@ -7700,6 +7738,8 @@ function MemoryLibraryInner({ t, inModal, onClose }) {
   const goView = useCallback((v) => {
     setVisited((s) => (s.has(v) ? s : new Set(s).add(v)))
     setView(v)
+    // 交接棒：极简版只认 cards / graph，别的页（新闻/统计/配置…）它自己会落到卡片列表
+    patchUiState({ view: v })
   }, [])
   // 首页的「备份与迁移」入口：切到配置页并让它直接落在「🧯 备份」分区。
   // 之前导入 / 导出 MD / 导出 JSON 三颗按钮挤在工具栏，和搜索、新建混在一起（用户说「太乱」）；
@@ -7927,6 +7967,11 @@ function MemoryLibraryInner({ t, inModal, onClose }) {
   }, [])
   const [newsUnread, setNewsUnread] = useState(0)
   const [reader, setReader] = useState(null)
+  // 交接棒（进入本模板那一刻的取值）：必须在下面那个镜像 effect 把它写成 null **之前**抓住，
+  // 否则「极简版里开着卡片 → 切回经典版」永远恢复不出阅读器（镜像 effect 先跑，restore 读到的是 null）。
+  const bootCardPathRef = useRef(uiState.cardPath)
+  // 阅读器打开/关闭都记到 uiState.cardPath，切到极简版那边会照原样拉开
+  useEffect(() => { patchUiState({ cardPath: reader ? reader.path : null }) }, [reader])
   const [allVaults, setAllVaults] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [supportOpen, setSupportOpen] = useState(false)
@@ -8234,12 +8279,14 @@ function MemoryLibraryInner({ t, inModal, onClose }) {
 
   const onSearch = (value) => {
     setQuery(value)
+    patchUiState({ query: String(value || '') })
     if (searchTimer.current) clearTimeout(searchTimer.current)
     searchTimer.current = setTimeout(() => loadCards(kind, value, statusFilter), 280)
   }
 
   const onKind = (k) => {
     setKind(k)
+    patchUiState({ kind: k })
     loadCards(k, query, statusFilter)
   }
   // 点标签芯片 → 立即按该标签筛选（同一 tick 用显式参数，避免读到旧 state）
@@ -8249,6 +8296,7 @@ function MemoryLibraryInner({ t, inModal, onClose }) {
     const next = String(tag || '')
     setTagPick(next)
     setReader(null)
+    patchUiState({ tag: next })
     if (next.indexOf('知识类型:') === 0 && kind !== 'all') {
       setKind('all')
       loadCards('all', query, statusFilter, { tag: next })
@@ -8338,6 +8386,19 @@ function MemoryLibraryInner({ t, inModal, onClose }) {
       setError(String(e && e.message ? e.message : e))
     }
   }
+
+  // 从极简版切回来：把那边打开着的卡片在这里重新拉开（只恢复一次；之后以这边的 reader 为准）。
+  const restoredReaderRef = useRef(false)
+  useEffect(() => {
+    if (restoredReaderRef.current) return
+    restoredReaderRef.current = true
+    const want = bootCardPathRef.current
+    if (want) openCard({ path: want })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 首屏数据留给另一套模板：极简版挂载时直接吃这份缓存 → 切换是 0ms 白屏、0 次重复请求。
+  useEffect(() => { putShellCache({ overview, cards, total: cardTotal }) }, [overview, cards, cardTotal])
 
   const exportVault = async (format, selfPick) => {
     setExporting(true)
@@ -8509,6 +8570,13 @@ function MemoryLibraryInner({ t, inModal, onClose }) {
         <div className={`mc-v5-top${inHost ? ' in-host' : ''}`}>
           <img className="mc-v5-logo" src={brandIcon} alt="" />
           <span className="mc-v5-crumb"><b>{t('memoryTitle')}</b><i>/</i><span>{t(view === 'cards' ? 'cardsTab' : view === 'graph' ? 'graphTab' : view === 'news' ? 'newsTab' : view === 'stats' ? 'tabUsage' : view === 'audit' ? 'tabAudit' : view === 'optimize' ? 'tabRecycle' : view === 'terminal' ? 'terminalTab' : 'tabConfig')}</span></span>
+          {/* 业主指定的位置：LOGO + 记忆库 之后直接放「经典版 / 极简版」分段控件。
+              点击只改入口的 mode（不刷新、不动数据、不丢当前搜索），详见 ui-mode.js。 */}
+          {onSwitchUiMode && (
+            <span style={{ marginLeft: 4, flex: 'none' }} title={t('uiModeHint')} aria-label={t('uiModeLabel')}>
+              <UiModeSwitch mode={mode} onSwitch={onSwitchUiMode} lang={lang} hint={t('uiModeHint')} />
+            </span>
+          )}
           {/* issue #67：看的是哪个库必须一眼可见；否则用户会以为「项目库的卡丢了」 */}
           {viewVault ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8, padding: '2px 9px', borderRadius: 999, background: 'rgba(139,92,246,.14)', color: '#8b5cf6', fontSize: 11.5, fontWeight: 600 }} title={t('viewVaultHint')}>
@@ -12069,7 +12137,9 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
       ? { ...conn, mode: 'cloud', active: true, url, token, owner: conn.owner || '' }
       : { ...conn, mode: 'local', active: false }
     try {
-      commitCloudConn(next)   // 明确切换 → 写服务端（唯一真相源）
+      // 明确切换 → 写服务端（唯一真相源）。显式标记必须带上：
+      // 否则切换库里换的 deviceId 会被 device 守卫当「旧页面回写」拒掉。
+      commitCloudConn(next, { explicitMode: true })
       setCloudConn(readCloudConn())
       // 本机服务端也要知道：自动沉淀 / 召回该写哪个库。
       // **必须等它落盘并回读校验**：2026-11-17 现场 —— 前端显示已切「本地」，但这次的 POST 静默失败，
@@ -15822,7 +15892,9 @@ function RecoverPanel({ t, onReload, version }) {
   )
 }
 
-const stripRepeatedTitle = (md, title) => {
+// 正文首行标题与卡片标题重复时去掉它（渲染层：阅读器/审核预览共用）。
+// 导出给极简版：两套模板对「标题要不要重复显示」必须同一个口径。
+export const stripRepeatedTitle = (md, title) => {
   const lines = String(md || '').split(/\r?\n/)
   const norm = (s) => String(s || '').replace(/[#*_`]/g, '').replace(/[\s:：\-–—·]/g, '').trim()
   const target = norm(title)
@@ -15887,7 +15959,8 @@ const cardInsightKey = (card) => {
  * 骨架按最终网格布局先占位，视觉上是「正在变出卡片」而不是「白屏 + 一行字」。
  * 尺寸全部走令牌（space()/Skeleton），不写死 7/9/11px。
  */
-function CardsSkeleton({ n = 4 }) {
+// 卡片网格的骨架屏。导出给极简版：加载态也要 1:1（同一个占位布局）。
+export function CardsSkeleton({ n = 4 }) {
   const count = Math.max(3, Math.min(5, Number(n) || 4))
   return (
     <div className="mc-grid" aria-busy="true" aria-hidden="true">
@@ -15923,7 +15996,9 @@ const MiniGraph = ({ n = 0, color = '#ff9a72', size = 30 }) => {
 }
 // 命中位置 → i18n 键（后端 _match.where 的取值）
 const MATCH_WHERE_KEY = { title: 'matchTitle', tags: 'matchTags', summary: 'matchSummary', body: 'matchBody' }
-const CardRow = ({ card, t, onOpen, query, onDelete, onTagClick, pinned, onPin, onCore, links, showSync }) => {
+// 经典版卡片行。**导出**给极简版 1:1 复用（业主 2026-12-01 决定：极简版的卡片就用经典版这套，
+// 不再另造一套行式列表）。它的依赖都在本模块作用域里，所以只导出这一个组件就够。
+export const CardRow = ({ card, t, onOpen, query, onDelete, onTagClick, pinned, onPin, onCore, links, showSync }) => {
   const color = KIND_COLORS[card.kind] || KIND_COLORS.other
   const linkCount = Number(links ?? card.links ?? card.weight ?? 0)
   const tags = tagsOf(card)
@@ -17496,7 +17571,13 @@ function CardReader({ t, card, query, onClose, onDelete, onFeedback, onNavigate,
 // 与改造前的区别：以前一次性 `GET /graph` 拉全量（2049 节点 / 10106 边）再一次性渲染；
 // 现在一次只取「一层」（`GET /graph/level?path=…`）：根层 kind 折叠 → 大类/语义簇 → 卡片层；
 // 每个层级都缓存：面包屑返回上层是**零新增请求**。
-function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visible, skin }) {
+// 图谱视图。**导出**给极简版（minimal.tsx）复用：极简版必须保留知识图谱，
+// 而图谱的画布/力导向/分层能力都在这里 —— 与其写第二份，不如让两套模板共用同一块画布。
+// 单向依赖：minimal.tsx → index.tsx（本文件不 import minimal.tsx），不会形成循环。
+export function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visible, skin, maxNodes }) {
+  // 节点预算：默认 800（经典版原值）。极简版传更小的值——同样的建图成本下，
+  // 传输/解析/力导向都按节点数走，300 张能明显更快出图（首个 canvas 帧更早）。
+  const nodeCap = Number(maxNodes) > 0 ? Math.max(60, Math.floor(Number(maxNodes))) : 800
   const [segments, setSegments] = useState([]) // 当前层级路径段（['k:project', 't:ui'] …）
   const [data, setData] = useState(null) // 宿主返回的当前层（{path,crumbs,level,stats}）
   const [error, setError] = useState(null) // { timeout, message }：显式失败，不吞
@@ -17622,7 +17703,7 @@ function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visible, ski
   const loadFlat = useCallback(async () => {
     setFlatLoading(true); setFlatError(null)
     try {
-      const r = await fetch(`${API}/graph?${all ? 'all=1&' : ''}limit=${flatAll ? 0 : 800}`)
+      const r = await fetch(`${API}/graph?${all ? 'all=1&' : ''}limit=${flatAll ? 0 : nodeCap}`)
       const d = await r.json().catch(() => null)
       if (!r.ok || !d || !d.ok) throw new Error((d && d.error) || ('HTTP ' + r.status))
       const allNodes = Array.isArray(d.nodes) ? d.nodes : []
@@ -17634,7 +17715,7 @@ function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visible, ski
         degree.set(e.source, (degree.get(e.source) || 0) + 1)
         degree.set(e.target, (degree.get(e.target) || 0) + 1)
       }
-      const FLAT_LIMIT = 800
+      const FLAT_LIMIT = nodeCap
       const picked = (flatAll || serverLimited) ? allNodes : allNodes.slice().sort((a, b) => (degree.get(b.id) || 0) - (degree.get(a.id) || 0)).slice(0, FLAT_LIMIT)
       const keep = new Set(picked.map((n) => n.id))
       const items = picked.map((n) => ({

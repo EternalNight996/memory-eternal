@@ -66,7 +66,10 @@ step('构建产物完整性', () => {
   const app = path.join(ROOT, 'web/app.js')
   const cli = path.join(ROOT, 'lib/client.js')
   for (const [file, must] of [
-    [app, ['LOCAL_ONLY', 'isCloudUsable', 'hasCloudCred', 'bootstrapCloudMode', 'syncConnFromServer']],
+    // 两套 UI 模板都必须在产物里：经典版的关键符号 + 极简版的骨架与模式存储。
+    // （过去出现过 edit 报成功但 bundle 没更新，这里用字符串直查兜住。）
+    [app, ['LOCAL_ONLY', 'isCloudUsable', 'hasCloudCred', 'bootstrapCloudMode', 'syncConnFromServer',
+      'me-ui-mode', 'MinimalLibrary', 'mx-root', 'UiModeSwitch']],
     [cli, ['LOCAL_ONLY', 'isCloudUsable', 'bootstrapCloudMode']],
   ]) {
     if (!existsSync(file)) throw new Error('缺产物: ' + file)
@@ -119,6 +122,17 @@ step('跨作用域引用', () => {
   return out.split('\n').pop() || 'clean'
 })
 
+// ── 4c. 发版自审（行为断言 + 源码断言）──────────────────────
+// 这一层专门守「静态检查过、构建过、测试过，但真实使用时静默丢东西」的 bug：
+// 令牌守卫死锁、漏 await 杀宿主、显式标记发不出去、安装别名与包名不一致、版本清单漂移。
+step('发版自审（audit-release）', () => {
+  const r = sh(process.execPath, ['scripts/audit-release.mjs'])
+  const out = ((r.stdout || '') + (r.stderr || '')).trim()
+  if (r.status !== 0) throw new Error(out.slice(-800))
+  const m = out.match(/error (\d+) \/ warn (\d+)/)
+  return m ? 'error ' + m[1] + ' / warn ' + m[2] : 'ok'
+})
+
 // ── 5. 测试套件 ────────────────────────────────────────────
 if (!quick) {
   step('测试套件', () => {
@@ -126,7 +140,12 @@ if (!quick) {
     const out = (r.stdout || '') + (r.stderr || '')
     const m = out.match(/pass=(\d+)\s+fail=(\d+)/)
     if (!m) throw new Error('拿不到测试结果：' + out.slice(-300))
-    if (Number(m[2]) > 0) throw new Error('测试有 ' + m[2] + ' 例失败（pass=' + m[1] + '），门禁不通过；先修测试再发版')
+    if (Number(m[2]) > 0) {
+      // 把失败的用例名一起报出来：否则只看到「1 例失败」，还得再跑一遍 run-tests 才知道是谁，
+      // 而这类偶发失败每跑一次都可能换人（2026-12-01 实测过一次「171 全绿 / 下一轮 170」）。
+      const names = out.split(/\r?\n/).filter((l) => /^FAIL /.test(l)).slice(0, 5).join('; ')
+      throw new Error('测试有 ' + m[2] + ' 例失败（pass=' + m[1] + '）：' + (names || '未捕获到用例名') + '；先修测试再发版')
+    }
     return 'pass=' + m[1] + ' fail=' + m[2]
   })
 }
@@ -193,7 +212,9 @@ const smoke = await (async () => {
       [/syncConnFromServer/, '从服务端同步的 syncConnFromServer'],
       // 注意：**不再要求** sourceChanged 后 reload —— 那会造成无限刷新闪屏。
       // 数据源变化由 applyCloudConn 就地生效 + 界面提示，用户手动刷新即可。
-      [/commitCloudConn\(next\)[\s\S]{0,1600}location\.reload/, '切换成功后 reload'],
+      // 调用允许带第二参数（explicitMode 等）——别把断言写死在 commitCloudConn(next) 这个字面量上，
+      // 2026-12-01 给切换补显式标记时，这条断言就因为多了一个参数误报「缺 reload」。
+      [/commitCloudConn\(next(?:\s*,\s*\{[^}]*\})?\)[\s\S]{0,1800}location\.reload/, '切换成功后 reload'],
     ]
     for (const [re, what] of needSync) {
       if (!re.test(cli)) errs.push('缺「' + what + '」—— 会导致切云端后刷新回本地')

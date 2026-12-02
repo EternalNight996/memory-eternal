@@ -49,7 +49,9 @@ test('搜索命中片段：截取关键词附近、折叠空白、两端加省�
 test('接线守卫：客户端把标签筛选接进请求、芯片可点、片段渲染在列表里', () => {
   const src = read('src/client/index.tsx')
   assert.match(src, /qs\.set\('tag', tagQ\)/, '请求要带 tag')
-  assert.match(src, /const \[tagPick, setTagPick\] = useState\(''\)/);
+  // 标签筛选状态存在（0.55.x 起初值改成从 ui-mode 的交接棒读取，保证切「极简版 / 经典版」后筛选不丢）
+  assert.match(src, /const \[tagPick, setTagPick\] = useState\(/);
+  assert.match(src, /uiState\.tag/);
   assert.match(src, /const onTagPick = \(tag\) => \{/, '要有统一的筛选入口')
   assert.match(src, /loadCards\(kind, query, statusFilter, \{ tag: next \}\)/, '同一 tick 用显式参数（避免读到旧 state）')
   assert.match(src, /\{tagPick\} <span style=\{\{ opacity: 0\.7 \}\}>✕<\/span>/, '工具栏要显示可清除的筛选芯片（纯文字，不再带 🏷 前缀）')
