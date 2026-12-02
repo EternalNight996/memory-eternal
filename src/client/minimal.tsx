@@ -521,15 +521,20 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
   // O(n²) 在 200 张上是 4 万次比较，忽略不计；不要为了它去多拉一次全库。
   const connMap = useMemo(() => {
     const m = {}
-    for (const a of cards) {
-      const set = new Set(Array.isArray(a.tags) ? a.tags : [])
+    // 只按**用户标签**算连接数：来源标签（host:/bot:/person:/session:/memtype:）几乎每张卡都有，
+    // 算进去等于「所有卡都连所有卡」（Chatbot 真实库上实测每张卡都显示 84 连接）。
+    // 与卡片展示同一份 userTags 口径，数字才对得上。
+    const tagSets = cards.map((c) => new Set(userTags(c)))
+    cards.forEach((a, i) => {
       let n = 0
-      for (const b of cards) {
-        if (b.path === a.path) continue
-        if ((Array.isArray(b.tags) ? b.tags : []).some((x) => set.has(x))) n++
+      for (let j = 0; j < cards.length; j++) {
+        if (j === i) continue
+        const other = tagSets[j]
+        if (!other.size) continue
+        for (const t of tagSets[i]) { if (other.has(t)) { n++; break } }
       }
       m[a.path] = n
-    }
+    })
     return m
   }, [cards])
 

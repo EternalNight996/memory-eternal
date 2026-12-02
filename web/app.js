@@ -17628,7 +17628,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.57.0-beta.6" : "";
+  var CLIENT_VERSION = true ? "0.57.0-beta.7" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react3.useState)("");
     const runCmd = "dsh-memory tui";
@@ -17909,7 +17909,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-02T13:54:50+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-02T20:50:36+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react3.useState)(0);
@@ -31726,15 +31726,22 @@ ${t("quoteHint")}`,
     const [toast, setToast] = (0, import_react5.useState)(null);
     const connMap = (0, import_react5.useMemo)(() => {
       const m = {};
-      for (const a of cards) {
-        const set = new Set(Array.isArray(a.tags) ? a.tags : []);
+      const tagSets = cards.map((c) => new Set(userTags(c)));
+      cards.forEach((a, i) => {
         let n = 0;
-        for (const b of cards) {
-          if (b.path === a.path) continue;
-          if ((Array.isArray(b.tags) ? b.tags : []).some((x) => set.has(x))) n++;
+        for (let j = 0; j < cards.length; j++) {
+          if (j === i) continue;
+          const other = tagSets[j];
+          if (!other.size) continue;
+          for (const t2 of tagSets[i]) {
+            if (other.has(t2)) {
+              n++;
+              break;
+            }
+          }
         }
         m[a.path] = n;
-      }
+      });
       return m;
     }, [cards]);
     const seqRef = (0, import_react5.useRef)(0);
