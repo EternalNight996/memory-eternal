@@ -16,22 +16,28 @@
 //   3) 图谱懒挂载：不点「图谱」永远不加载那张图。
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import brandIcon from '../../assets/icon.png'
-import { renderMd, splitFrontmatter, parseTags } from './markdown.js'
-import { GraphView, CardRow, CardsSkeleton, CSS as CLASSIC_CSS, ZH, EN, getApiTarget, stripRepeatedTitle } from './index.tsx'
+// 品牌图标与 markdown 渲染器也走 kit（见下方 destructure）：它们已经在经典版 bundle 里了，
+// chunk 里再打一份 = 白多 ~32KB（icon 的 dataurl）+ ~9KB。
 import { UiModeSwitch } from './ui-switch.jsx'
 import { FlowView } from './flow-view.jsx'
-import { uiState, patchUiState, putShellCache, readShellCache } from './ui-mode.js'
+// uiState / patchUiState / shellCache 也由入口注入（kit）。
+// 原因：极简版是独立 chunk，如果它自己 import './ui-mode.js'，esbuild 会把那份模块**再打一份**，
+// 于是 chunk 里的 uiState 跟经典版的是两个不同对象 —— 「搜索词/当前卡片」的交接会静默丢失
+// （实测：切过去搜索框变空、卡片不再自动恢复）。共享同一个模块实例才能交接。 
 // 来源字段的解析/筛选层（纯函数，单测在 tests/source-view.test.mjs）：
 // 有结构化 source 用 source，没有就从 tags 前缀解析 —— 主干与 wip/source-governance 分支都能跑。
 import {
-  parseSource, hasSource, sourceParts, sceneLabel, maskId,
+  // 卡片上只用得到「两行来源」这一种形态，旧的一行摘要（sourceParts/sceneLabel/hasSource）
+  // 已经不再调用 —— 留着只会让 bundle 变大，删掉。
+  parseSource, maskId,
   cardSourceLines, userTags,
   EMPTY_FILTERS, hasFilters, filterCards, filterToQuery, collectFacets,
 } from './source-view.js'
 
 // 与经典版同一个本地宿主命名空间（云端模式下由 index.tsx 的 fetch 包装器改写到云端）。
 const API = '/memory-eternal/api'
+/** 极简版单页卡数。150 是实测后的折中：铺满 3×2 屏，DOM 节点比 200 张少约 25%（见 docs/PERF.md）。 */
+const PAGE_LIMIT = 150
 
 const MX_TEXT = {
   zh: {
@@ -296,8 +302,6 @@ const MX_CSS = `
 .mx-src-l1{ display:flex; align-items:center; gap:5px; min-width:0; }
 .mx-src-l1 > *, .mx-src-l2 > *{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .mx-src-l1 b{ font-weight:600; color:var(--mx-text); }
-.mx-src-dot{ width:6px; height:6px; border-radius:50%; flex:0 0 auto; background:#9fd0ff; }
-.mx-src-dot.group{ background:#39d98a; }
 .mx-src-scope{ flex:0 0 auto; padding:0 6px; border-radius:4px; font-size:9px; line-height:1.6;
   background:rgba(90,169,255,.12); color:#9fd0ff; }
 .mx-src-scope.group{ background:rgba(57,217,138,.10); color:#8fe3b8; }
@@ -468,8 +472,29 @@ function activeSrcCount(f) {
  * @param {{lang?:'zh'|'en', inModal?:boolean, uiMode?:'classic'|'minimal',
  *          onSwitchUiMode?:(m:string)=>void}} props
  */
-export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal', onSwitchUiMode = null }) {
+export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal', onSwitchUiMode = null, kit = null }) {
   const T = MX_TEXT[lang] || MX_TEXT.zh
+  /**
+   * 共享件由**入口注入**（`kit`），不从 `./index.tsx` import。
+   *
+   * 为什么要这样：极简版是独立 chunk（web/minimal.js）。如果它 import index.tsx，
+   * 构建器会把整个经典版（React 组件 + 全部 CSS + 词典，约 1.3MB）再打一份进 chunk，
+   * 拆包反而变成「经典版 2056KB + 极简版 1381KB = 3437KB」——比不拆更糟（实测）。
+   * 现在 chunk 只含极简版自己的代码，卡片/图谱/样式表直接复用经典版**已经在内存里**的那份。
+   */
+  const { CardRow, GraphView, CardsSkeleton, CSS: CLASSIC_CSS, ZH, EN, getApiTarget, stripRepeatedTitle,
+    brandIcon, renderMd, splitFrontmatter,
+    uiState, patchUiState, putShellCache, readShellCache } = kit || {}
+  // 版本错配兜底：极简版 chunk 依靠 app.js 注入的 kit（卡片/图谱/样式表…）。
+  // 万一 chunk 被新壳配了旧壳（或反过来），不要白屏 + 一屏 React 报错，直接说清楚。
+  if (!CardRow || !GraphView || !CLASSIC_CSS || !renderMd || !splitFrontmatter || !uiState || !patchUiState) {
+    return (
+      <div style={{ padding: '48px 20px', textAlign: 'center', font: '13px/1.7 system-ui, Segoe UI, sans-serif', color: '#9aa7b4' }}>
+        <b style={{ color: '#e6edf3', display: 'block', marginBottom: 6 }}>极简版与当前页面版本不匹配</b>
+        <span>请刷新页面；仍然如此说明安装包里的 web/app.js 与 web/minimal.js 不是同一次构建。</span>
+      </div>
+    )
+  }
   /**
    * 宿主接入参数（做给「后面 autokill-purge 也接进来」这类复用场景）：
    *   ?title=<文本>     品牌名（默认「记忆库」）——别把别人的产品硬叫记忆库
@@ -563,22 +588,37 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
 
   // 卡片上的「连接数」：与经典版同口径（共享标签的张数）。只对已加载的这一页算，
   // O(n²) 在 200 张上是 4 万次比较，忽略不计；不要为了它去多拉一次全库。
+  /**
+   * 「N 连接」：按**用户标签**倒排桶算，不再是「每张卡跟其余所有卡比一遍」的 O(n²)。
+   *
+   * · 来源标签全部过滤掉（host:/bot:/person:/session:/memtype: 几乎每张卡都有，
+   *   算进去等于所有卡互连 —— Chatbot 真实库上曾经每张卡都显示「84 连接」）；
+   * · 命中超过 HOT_TAG 张卡的标签按「热度噪声」跳过：这种标签（比如一个大类的业务标签）
+   *   连出来的是「全部都相关」，对用户没有信息量，还会把一次渲染拖成平方级；
+   * · 结果仍是「与我有共同有用标签的卡数」，口径与卡片展示的标签一致。
+   */
   const connMap = useMemo(() => {
-    const m = {}
-    // 只按**用户标签**算连接数：来源标签（host:/bot:/person:/session:/memtype:）几乎每张卡都有，
-    // 算进去等于「所有卡都连所有卡」（Chatbot 真实库上实测每张卡都显示 84 连接）。
-    // 与卡片展示同一份 userTags 口径，数字才对得上。
-    const tagSets = cards.map((c) => new Set(userTags(c)))
-    cards.forEach((a, i) => {
-      let n = 0
-      for (let j = 0; j < cards.length; j++) {
-        if (j === i) continue
-        const other = tagSets[j]
-        if (!other.size) continue
-        for (const t of tagSets[i]) { if (other.has(t)) { n++; break } }
+    const HOT_TAG = 60
+    const sets = cards.map((c) => ({ path: c.path, set: new Set(userTags(c)) }))
+    const buckets = new Map()
+    for (const x of sets) {
+      for (const t of x.set) {
+        let arr = buckets.get(t)
+        if (!arr) { arr = []; buckets.set(t, arr) }
+        arr.push(x.path)
       }
-      m[a.path] = n
-    })
+    }
+    const m = {}
+    for (const x of sets) {
+      let n = 0
+      const seen = new Set()
+      for (const t of x.set) {
+        const arr = buckets.get(t)
+        if (!arr || arr.length > HOT_TAG) continue
+        for (const p of arr) { if (p !== x.path && !seen.has(p)) { seen.add(p); n++ } }
+      }
+      m[x.path] = n
+    }
     return m
   }, [cards])
 
@@ -610,7 +650,9 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
       const extra = filterToQuery(sf)
       for (const key of Object.keys(extra)) qs.set(key, extra[key])
       qs.set('status', 'all')
-      qs.set('limit', '200')
+      // 单页卡数：200 → 150。实测（docs/PERF.md）极简版单屏 200 张时 DOM 8.7k 节点，
+      // 是低端机滚动唯一的风险点；150 张仍能铺满 3 列 × 2 屏，滚动更稳。
+      qs.set('limit', String(PAGE_LIMIT))
       const [listRes, ovRes] = await Promise.all([
         fetch(`${API}/cards?${qs.toString()}`).then((r) => r.json()).catch(() => null),
         fetch(`${API}/overview`).then((r) => r.json()).catch(() => null),

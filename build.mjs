@@ -119,3 +119,35 @@ await build({
 })
 const webStats = await stat('web/app.js')
 console.log(`[memory-eternal] web bundle written to web/app.js (${Math.round(webStats.size / 1024)} KB)`)
+
+// -- 极简版独立 chunk（web/minimal.js）--------------------------------------
+// 为什么单独构建：极简版源码约 96.8KB，原来被静态 import 进 app.js，导致**只用经典版的用户**
+// 也要下载+解析它（实测首屏 +13ms、传输 +18.5KB gzip，见 docs/PERF.md）。
+// 拆出后：经典版首屏不含极简版代码；切到极简版时由 app.js 动态加载这个文件。
+await build({
+  entryPoints: ['src/web/minimal-chunk.jsx'],
+  bundle: true,
+  outfile: 'web/minimal.js',
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2022',
+  jsx: 'automatic',
+  loader: { '.png': 'dataurl', '.jpg': 'dataurl' },
+  minify: MINIFY,
+  keepNames: true,
+  define: clientDefine,
+  logLevel: 'info',
+  // react / jsx-runtime 走代理：直接复用 app.js 已加载的 React（省 ~130KB）
+  plugins: [{
+    name: 'react-from-window',
+    setup(b) {
+      const map = { react: 'react-global', 'react/jsx-runtime': 'jsx-runtime-global' }
+      b.onResolve({ filter: /^react(\/jsx-runtime)?$/ }, (a) => (
+        map[a.path] ? { path: new URL('src/web/' + map[a.path] + '.js', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), namespace: 'me-flat' } : null
+      ))
+      b.onLoad({ filter: /.*/, namespace: 'me-flat' }, async (a) => ({ contents: await readFile(a.path, 'utf8'), loader: 'js' }))
+    },
+  }],
+})
+const minStats = await stat('web/minimal.js')
+console.log(`[memory-eternal] minimal chunk written to web/minimal.js (${Math.round(minStats.size / 1024)} KB)`)

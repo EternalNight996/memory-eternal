@@ -13,9 +13,26 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryLibrary, ZH, EN } from '../client/index.tsx'
-import { MinimalLibrary } from '../client/minimal.tsx'
-import { readUiMode, writeUiMode } from '../client/ui-mode.js'
+import {
+  MemoryLibrary, ZH, EN,
+  CardRow, GraphView, CardsSkeleton, CSS as CLASSIC_CSS, getApiTarget, stripRepeatedTitle,
+} from '../client/index.tsx'
+import { readUiMode, writeUiMode, uiState, patchUiState, putShellCache, readShellCache } from '../client/ui-mode.js'
+import { renderMd, splitFrontmatter } from '../client/markdown.js'
+import brandIcon from '../../assets/icon.png'
+
+// 极简版 chunk（web/minimal.js）要复用经典版**已经在内存里**的这组共享件。
+// 挂在 window 上而不是再 import 一遍：避免 chunk 把整个经典版重新打一份（实测 1381KB）。
+window.__ME_ClassicKit = {
+  CardRow, GraphView, CardsSkeleton, CSS: CLASSIC_CSS, ZH, EN, getApiTarget, stripRepeatedTitle,
+  brandIcon, renderMd, splitFrontmatter,
+  // 交接棒必须是**同一个模块实例**：chunk 自己 import 会得到第二份（搜索词/当前卡就丢了）
+  uiState, patchUiState, putShellCache, readShellCache,
+}
+// 同上：极简版 chunk 的 react / jsx-runtime 也直接代理到这里（否则 chunk 自带一份 React，+130KB）。
+window.__ME_React = React
+// 注意：这里**不要** import MinimalLibrary。极简版是独立 chunk（web/minimal.js），
+// 只在切到极简版时才动态加载 —— 经典版用户不该为它付下载与解析成本（见 docs/PERF.md）。
 
 function initialLang() {
   try {
@@ -59,8 +76,47 @@ function WebApp() {
   const t = useMemo(() => (key) => (lang === 'zh' ? ZH : EN)[key] ?? ZH[key] ?? key, [lang])
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
 
+  // 极简版 chunk 的按需加载：只有模式是 minimal 且组件还没就绪时才去拉 web/minimal.js。
+  // 失败/缺文件时**不白屏**：给出「重试 / 切回经典版」，并在控制台留原因。
+  const [Minimal, setMinimal] = useState(() => (typeof window !== 'undefined' && window.__MX_Minimal) || null)
+  const [chunkState, setChunkState] = useState('idle') // idle | loading | error
+  useEffect(() => {
+    if (mode !== 'minimal' || Minimal) return undefined
+    let dead = false
+    setChunkState('loading')
+    const s = document.createElement('script')
+    s.src = '/minimal.js'
+    s.async = true
+    s.onload = () => {
+      if (dead) return
+      if (window.__MX_Minimal) { setMinimal(() => window.__MX_Minimal); setChunkState('idle') }
+      else { setChunkState('error'); console.warn('[memory-eternal] minimal.js 已加载但没有注册组件（可能装的是缺文件的版本）') }
+    }
+    s.onerror = () => {
+      if (dead) return
+      setChunkState('error')
+      console.warn('[memory-eternal] 加载 /minimal.js 失败：极简版代码缺失或服务端未提供该文件')
+    }
+    document.head.appendChild(s)
+    return () => { dead = true }
+  }, [mode, Minimal])
+
   if (mode === 'minimal') {
-    return <MinimalLibrary lang={lang} uiMode="minimal" onSwitchUiMode={switchMode} />
+    if (Minimal) return <Minimal lang={lang} uiMode="minimal" onSwitchUiMode={switchMode} />
+    // 加载中 / 失败：一个极轻的占位（不引入任何极简版组件，否则又回到「经典版用户也要下」）
+    return (
+      <div style={{ minHeight: '40vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, font: '13px/1.6 system-ui, Segoe UI, sans-serif', color: '#9aa7b4' }}>
+        {chunkState === 'error' ? (
+          <>
+            <b style={{ color: '#e6edf3' }}>极简版没能加载</b>
+            <span>界面代码（web/minimal.js）缺失，重装或重新构建即可。</span>
+            <button type="button" onClick={() => { setChunkState('idle'); setMinimal(null); switchMode('classic') }} style={{ marginTop: 4, padding: '5px 12px', borderRadius: 8, border: '1px solid #3a4450', background: 'transparent', color: '#e6edf3', cursor: 'pointer' }}>切回经典版</button>
+          </>
+        ) : (
+          <span>正在加载极简版…</span>
+        )}
+      </div>
+    )
   }
   return <MemoryLibrary t={t} inModal={false} uiMode={mode} onSwitchUiMode={switchMode} uiLang={lang} />
 }

@@ -64,12 +64,16 @@ step('私有边界（公开仓不得含私有模块）', () => {
 // ── 2. 构建产物完整性（防「edit 报成功但没落盘」）────────────
 step('构建产物完整性', () => {
   const app = path.join(ROOT, 'web/app.js')
+  const min = path.join(ROOT, 'web/minimal.js')
   const cli = path.join(ROOT, 'lib/client.js')
   for (const [file, must] of [
     // 两套 UI 模板都必须在产物里：经典版的关键符号 + 极简版的骨架与模式存储。
     // （过去出现过 edit 报成功但 bundle 没更新，这里用字符串直查兜住。）
+    // 注意：极简版已拆成独立 chunk（web/minimal.js），所以 app.js 里不该再有 MinimalLibrary、
+    // 但必须有「按需加载 /minimal.js」的入口标记；极简版的符号去 minimal.js 里查。
     [app, ['LOCAL_ONLY', 'isCloudUsable', 'hasCloudCred', 'bootstrapCloudMode', 'syncConnFromServer',
-      'me-ui-mode', 'MinimalLibrary', 'mx-root', 'UiModeSwitch']],
+      'me-ui-mode', '/minimal.js', '__MX_Minimal']],
+    [min, ['MinimalLibrary', 'mx-root', 'mx-segbtn', 'UiModeSwitch', 'mx-cards']],
     [cli, ['LOCAL_ONLY', 'isCloudUsable', 'bootstrapCloudMode']],
   ]) {
     if (!existsSync(file)) throw new Error('缺产物: ' + file)
