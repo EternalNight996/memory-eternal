@@ -412,6 +412,26 @@ const main = async () => {
     await cdp.goto(BASE + '?ui=minimal')
     await sleep(1800)
 
+    // ---------- 5e. 宿主接入参数（给 autokill-purge 这类复用方） ----------
+    // ?title= 换品牌名 / ?accent= 换主色 / ?hide= 关掉不需要的视图。
+    // 三个参数只影响外观与可见性 —— 兼容性就在这里：别人接进来不用改我们一行代码。
+    await cdp.goto(BASE + '?ui=minimal&title=AutoKill%20Purge&accent=%237c3aed&hide=graph,flow')
+    await sleep(2200)
+    const embed = await cdp.eval(`(() => {
+      const root = document.querySelector('.mx-root')
+      return {
+        brand: (document.querySelector('.mx-brandname') || {}).innerText || '',
+        tabs: [...document.querySelectorAll('.mx-segbtn')].map((x) => x.dataset.view),
+        accent: root ? getComputedStyle(root).getPropertyValue('--mx-accent').trim() : '',
+        active: (document.querySelector('.mx-segbtn.on') || {}).dataset?.view || '',
+      }
+    })()`)
+    check('宿主可换品牌名（?title=）', !!embed && embed.brand === 'AutoKill Purge', 'brand=' + (embed && embed.brand))
+    check('宿主可关掉视图（?hide=graph,flow → 只剩卡片）', !!embed && embed.tabs.length === 1 && embed.tabs[0] === 'cards' && embed.active === 'cards', 'tabs=' + JSON.stringify(embed && embed.tabs))
+    check('宿主可换主色（?accent= 生效到 CSS 变量）', !!embed && /#7c3aed/i.test(embed.accent), 'accent=' + (embed && embed.accent))
+    await cdp.goto(BASE + '?ui=minimal')
+    await sleep(1600)
+
     // ---------- 6. 切换耗时（信息项，不是硬断言） ----------
     // 「极速」不是形容词：这里真的量一次「点下去 → 新模板第一行出现」的毫秒数。
     // 有 shellCache 时不发任何请求，所以数字应该是个位数到几十毫秒。

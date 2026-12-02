@@ -246,13 +246,13 @@ const MX_CSS = `
   transition:background .15s, color .15s, box-shadow .15s, transform .12s; }
 .mx-segbtn .ico{ font-size:14px; line-height:1; }
 .mx-segbtn:hover{ color:var(--mx-text); background:rgba(127,127,127,.12); }
-.mx-segbtn.on{ background:linear-gradient(135deg,#ff8a4d,#ff6a2b); color:#fff;
-  text-shadow:0 1px 1px rgba(0,0,0,.18); box-shadow:0 4px 14px rgba(255,106,43,.35), inset 0 1px 0 rgba(255,255,255,.18); }
+/* 选中态跟 --mx-accent 走：宿主用 ?accent= 换主色时，页签、来源筛选、详情强调会一起变
+   （否则「AutoKill 紫」里跳出一个橙色高亮按钮，一看就是拼的）
+   注意：CSS 注释里**不能出现反引号**，会截断 MX_CSS 模板字符串（已踩三次）。 */
+.mx-segbtn.on{ background:var(--mx-accent); color:#fff;
+  text-shadow:0 1px 1px rgba(0,0,0,.18); box-shadow:0 4px 14px var(--mx-accent-soft), inset 0 1px 0 rgba(255,255,255,.18); }
 .mx-segbtn:active{ transform:translateY(1px); }
 .mx-segbtn:focus-visible{ outline:2px solid var(--mx-accent); outline-offset:1px; }
-@media (prefers-color-scheme: light){
-  .mx-segbtn.on{ background:linear-gradient(135deg,#ff8a4d,#e8622a); box-shadow:0 3px 10px rgba(227,106,54,.32); }
-}
 .mx-div{ width:1px; height:18px; background:var(--mx-line); flex:none; margin:0 2px; }
 .mx-chip{ flex:none; border:1px solid var(--mx-line); background:transparent; color:var(--mx-dim); font:inherit; font-size:12px;
   padding:3px 10px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:all .13s; }
@@ -324,6 +324,30 @@ const MX_CSS = `
 .mx-btn.danger{ border-color:rgba(251,113,133,.5); color:#fb7185; }
 .mx-btn.danger:hover{ background:rgba(251,113,133,.12); }
 .mx-btn.ghost{ background:transparent; border-color:transparent; color:var(--mx-dim); }
+/* ---- 卡片内部排版打磨（只作用于极简版）----
+   目标：标题像「一条要读的内容」，工具按钮退到背景，来源与标签不抢戏。
+   全部挂在 .mx-root .mx-cards 下，经典版一个字都不变。 */
+.mx-root .mx-cards .mc-v5-card-top{ gap:6px; }
+.mx-root .mx-cards .mc-v5-card-tile{ width:22px; height:22px; border-radius:7px; font-size:12px; }
+.mx-root .mx-cards .mc-v5-card-kind-name{ font-size:10.5px; letter-spacing:.02em; opacity:.85; }
+.mx-root .mx-cards .mc-v5-card-time{ font-size:10.5px; opacity:.66; font-variant-numeric:tabular-nums; }
+.mx-root .mx-cards .mc-v5-core,
+.mx-root .mx-cards .mc-v5-pin{ font-size:10px; padding:1px 7px; border-radius:999px; opacity:.55; transition:opacity .13s, color .13s; }
+.mx-root .mx-cards .mx-cardwrap:hover .mc-v5-core,
+.mx-root .mx-cards .mx-cardwrap:hover .mc-v5-pin{ opacity:1; }
+.mx-root .mx-cards .mc-v5-card-title{ font-size:14px; font-weight:650; line-height:1.5; letter-spacing:-.01em; margin:2px 0 0; }
+.mx-root .mx-cards .mc-v5-card-insight{ margin-top:1px; }
+.mx-root .mx-cards .mc-v5-insight-k{ font-size:9.5px; padding:0 5px; border-radius:4px; opacity:.72; }
+.mx-root .mx-cards .mc-v5-card-lead{ font-size:11.5px; line-height:1.62; color:var(--mx-dim); }
+.mx-root .mx-cards .mc-v5-card-tags{ gap:4px; margin-top:auto; padding-top:6px; }
+.mx-root .mx-cards .mc-tag{ font-size:10px; padding:1px 7px; border-radius:999px; border-color:transparent;
+  background:rgba(127,127,127,.13); color:var(--mx-dim); }
+.mx-root .mx-cards .mc-tag-type{ background:var(--mx-accent-soft); color:var(--mx-text); }
+.mx-root .mx-cards .mc-v5-card-foot{ font-size:10px; opacity:.66; }
+.mx-root .mx-cards .mc-v5-conn b{ font-variant-numeric:tabular-nums; }
+.mx-root .mx-cards .mc-card-del{ opacity:.3; }
+.mx-root .mx-cards .mx-cardwrap:hover .mc-card-del{ opacity:.85; }
+
 /* ---- 详情：右侧抽屉（窄屏全屏） ---- */
 .mx-sheet-mask{ position:fixed; inset:0; z-index:80; background:rgba(6,8,12,.55); display:flex; justify-content:flex-end; animation:mx-fade .16s ease; }
 .mx-sheet{ width:min(760px,100%); height:100%; display:flex; flex-direction:column; background:var(--mx-bg);
@@ -446,6 +470,23 @@ function activeSrcCount(f) {
  */
 export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal', onSwitchUiMode = null }) {
   const T = MX_TEXT[lang] || MX_TEXT.zh
+  /**
+   * 宿主接入参数（做给「后面 autokill-purge 也接进来」这类复用场景）：
+   *   ?title=<文本>     品牌名（默认「记忆库」）——别把别人的产品硬叫记忆库
+   *   ?accent=<#rrggbb> 品牌主色（默认品牌橙）——跟宿主配色走
+   *   ?hide=flow,graph  只保留需要的视图（列表页嵌入时把图谱/分流藏掉）
+   * 三个参数都只影响**外观与可见性**，不动数据、不动接口。
+   */
+  const embed = useMemo(() => {
+    try {
+      const sp = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
+      const title = String(sp.get('title') || '').trim().slice(0, 40)
+      const accentRaw = String(sp.get('accent') || '').trim()
+      const accent = /^#[0-9a-f]{6}$/i.test(accentRaw) ? accentRaw : ''
+      const hide = String(sp.get('hide') || '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => x === 'cards' || x === 'flow' || x === 'graph')
+      return { title, accent, hide }
+    } catch { return { title: '', accent: '', hide: [] } }
+  }, [])
   // 图谱（GraphView）用的是经典版那套词条：极简词条优先，其余回落到 ZH/EN，绝不显示裸 key。
   const t = useCallback((k) => {
     const mine = MX_TEXT[lang] || MX_TEXT.zh
@@ -493,11 +534,14 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
   const [loading, setLoading] = useState(!(cache && cache.cards && cache.cards.length))
   const [error, setError] = useState('')
   // 三个视图：卡片 / 图谱 / 分流。深链 ?tab= 都认；从经典版切过来只接 cards/graph（经典版没有分流）。
+  // `?hide=` 隐藏的视图不参与初始落点，也不能被深链落过去（否则会白屏在一个不存在的页签上）。
+  const canView = (v) => !embed.hide.includes(v)
   const [view, setView] = useState(() => {
-    if (deep.tab === 'graph' || deep.tab === 'flow') return deep.tab
-    return boot.current.state.view === 'graph' ? 'graph' : 'cards'
+    if ((deep.tab === 'graph' || deep.tab === 'flow') && canView(deep.tab)) return deep.tab
+    if (canView('cards')) return 'cards'
+    return canView('flow') ? 'flow' : 'graph'
   })
-  const [visited, setVisited] = useState(() => new Set(deep.tab === 'graph' || deep.tab === 'flow' ? [deep.tab] : []))
+  const [visited, setVisited] = useState(() => new Set([view]))
   const [query, setQuery] = useState(() => deep.q || boot.current.state.query || '')
   const [kind, setKind] = useState(() => boot.current.state.kind || 'all')
   const [tag, setTag] = useState(() => boot.current.state.tag || '')
@@ -844,7 +888,12 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
   const hasNarrowing = !!(String(query || '').trim() || tag || (kind && kind !== 'all'))
 
   return (
-    <div className="mx-root memory-eternal-root me-v5" data-skin="default" data-ui-mode="minimal">
+    <div
+      className="mx-root memory-eternal-root me-v5"
+      data-skin="default"
+      data-ui-mode="minimal"
+      style={embed.accent ? { '--mx-accent': embed.accent, '--mx-accent-soft': embed.accent + '26' } : undefined}
+    >
       {/* 卡片区 1:1 用经典版：同一份样式表（卡片 / 网格 / 皮肤变量都在里面）。只注入一次。
           ⚠ 顺序不能反：极简版对卡片/网格的覆盖（规范：360px 最小宽、16 间距、16/18 内边距…）
           必须排在经典 CSS **之后**，否则同特异性下会被经典版规则覆盖（实测被压回 297px/11px）。 */}
@@ -855,7 +904,7 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
       <header className="mx-top">
         <span className="mx-brand">
           <img className="mx-logo" src={brandIcon} alt="" />
-          <span className="mx-brandname">{T.brand}</span>
+          <span className="mx-brandname">{embed.title || T.brand}</span>
         </span>
         <UiModeSwitch mode={uiMode} onSwitch={onSwitchUiMode} lang={lang} hint={T.modeHint} />
         <label className="mx-search">
@@ -877,10 +926,17 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
 
       {/* 视图 + 类型筛选 */}
       <div className="mx-bar">
-        <div className="mx-seg" role="tablist" aria-label={T.brand}>
-          <button type="button" role="tab" data-view="cards" aria-selected={view === 'cards'} className={'mx-segbtn' + (view === 'cards' ? ' on' : '')} onClick={() => goView('cards')}><span className="ico" aria-hidden="true">🗂️</span>{T.viewCards}</button>
-          <button type="button" role="tab" data-view="flow" aria-selected={view === 'flow'} className={'mx-segbtn' + (view === 'flow' ? ' on' : '')} onClick={() => goView('flow')}><span className="ico" aria-hidden="true">🔀</span>{T.viewFlow}</button>
-          <button type="button" role="tab" data-view="graph" aria-selected={view === 'graph'} className={'mx-segbtn' + (view === 'graph' ? ' on' : '')} onClick={() => goView('graph')}><span className="ico" aria-hidden="true">🕸️</span>{T.viewGraph}</button>
+        <div className="mx-seg" role="tablist" aria-label={embed.title || T.brand}>
+          {[
+            ['cards', '🗂️', T.viewCards],
+            ['flow', '🔀', T.viewFlow],
+            ['graph', '🕸️', T.viewGraph],
+          ].filter(([k]) => canView(k)).map(([k, ico, label]) => (
+            <button key={k} type="button" role="tab" data-view={k} aria-selected={view === k}
+              className={'mx-segbtn' + (view === k ? ' on' : '')} onClick={() => goView(k)}>
+              <span className="ico" aria-hidden="true">{ico}</span>{label}
+            </button>
+          ))}
         </div>
         {view === 'cards' && (
           <>
@@ -989,8 +1045,11 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
                       {srcLine.has && (
                         <div className="mx-src" title={[srcLine.line1Text, srcLine.line2Text].filter(Boolean).join(' / ')}>
                           <div className="mx-src-l1">
-                            {srcLine.scopeLabel && <span className={'mx-src-dot ' + srcLine.tone} aria-hidden="true" />}
-                            {srcLine.scopeLabel && <span className={'mx-src-scope ' + srcLine.tone}>{srcLine.scopeLabel}</span>}
+                            {srcLine.scopeLabel && (
+                              <span className={'mx-src-scope ' + srcLine.tone}>
+                                <span aria-hidden="true">{srcLine.tone === 'private' ? '💬' : '👥'}</span> {srcLine.scopeLabel}
+                              </span>
+                            )}
                             {srcLine.person && <><span className="mx-src-sep">·</span><b>{srcLine.person}</b></>}
                             {srcLine.bot && <><span className="mx-src-sep">·</span><span>{srcLine.bot}</span></>}
                           </div>

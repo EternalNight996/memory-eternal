@@ -17628,7 +17628,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.57.0-beta.7" : "";
+  var CLIENT_VERSION = true ? "0.57.0-beta.8" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react3.useState)("");
     const runCmd = "dsh-memory tui";
@@ -17909,7 +17909,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-02T20:50:36+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-02T21:08:41+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react3.useState)(0);
@@ -31501,13 +31501,13 @@ ${t("quoteHint")}`,
   transition:background .15s, color .15s, box-shadow .15s, transform .12s; }
 .mx-segbtn .ico{ font-size:14px; line-height:1; }
 .mx-segbtn:hover{ color:var(--mx-text); background:rgba(127,127,127,.12); }
-.mx-segbtn.on{ background:linear-gradient(135deg,#ff8a4d,#ff6a2b); color:#fff;
-  text-shadow:0 1px 1px rgba(0,0,0,.18); box-shadow:0 4px 14px rgba(255,106,43,.35), inset 0 1px 0 rgba(255,255,255,.18); }
+/* \u9009\u4E2D\u6001\u8DDF --mx-accent \u8D70\uFF1A\u5BBF\u4E3B\u7528 ?accent= \u6362\u4E3B\u8272\u65F6\uFF0C\u9875\u7B7E\u3001\u6765\u6E90\u7B5B\u9009\u3001\u8BE6\u60C5\u5F3A\u8C03\u4F1A\u4E00\u8D77\u53D8
+   \uFF08\u5426\u5219\u300CAutoKill \u7D2B\u300D\u91CC\u8DF3\u51FA\u4E00\u4E2A\u6A59\u8272\u9AD8\u4EAE\u6309\u94AE\uFF0C\u4E00\u770B\u5C31\u662F\u62FC\u7684\uFF09
+   \u6CE8\u610F\uFF1ACSS \u6CE8\u91CA\u91CC**\u4E0D\u80FD\u51FA\u73B0\u53CD\u5F15\u53F7**\uFF0C\u4F1A\u622A\u65AD MX_CSS \u6A21\u677F\u5B57\u7B26\u4E32\uFF08\u5DF2\u8E29\u4E09\u6B21\uFF09\u3002 */
+.mx-segbtn.on{ background:var(--mx-accent); color:#fff;
+  text-shadow:0 1px 1px rgba(0,0,0,.18); box-shadow:0 4px 14px var(--mx-accent-soft), inset 0 1px 0 rgba(255,255,255,.18); }
 .mx-segbtn:active{ transform:translateY(1px); }
 .mx-segbtn:focus-visible{ outline:2px solid var(--mx-accent); outline-offset:1px; }
-@media (prefers-color-scheme: light){
-  .mx-segbtn.on{ background:linear-gradient(135deg,#ff8a4d,#e8622a); box-shadow:0 3px 10px rgba(227,106,54,.32); }
-}
 .mx-div{ width:1px; height:18px; background:var(--mx-line); flex:none; margin:0 2px; }
 .mx-chip{ flex:none; border:1px solid var(--mx-line); background:transparent; color:var(--mx-dim); font:inherit; font-size:12px;
   padding:3px 10px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:all .13s; }
@@ -31579,6 +31579,30 @@ ${t("quoteHint")}`,
 .mx-btn.danger{ border-color:rgba(251,113,133,.5); color:#fb7185; }
 .mx-btn.danger:hover{ background:rgba(251,113,133,.12); }
 .mx-btn.ghost{ background:transparent; border-color:transparent; color:var(--mx-dim); }
+/* ---- \u5361\u7247\u5185\u90E8\u6392\u7248\u6253\u78E8\uFF08\u53EA\u4F5C\u7528\u4E8E\u6781\u7B80\u7248\uFF09----
+   \u76EE\u6807\uFF1A\u6807\u9898\u50CF\u300C\u4E00\u6761\u8981\u8BFB\u7684\u5185\u5BB9\u300D\uFF0C\u5DE5\u5177\u6309\u94AE\u9000\u5230\u80CC\u666F\uFF0C\u6765\u6E90\u4E0E\u6807\u7B7E\u4E0D\u62A2\u620F\u3002
+   \u5168\u90E8\u6302\u5728 .mx-root .mx-cards \u4E0B\uFF0C\u7ECF\u5178\u7248\u4E00\u4E2A\u5B57\u90FD\u4E0D\u53D8\u3002 */
+.mx-root .mx-cards .mc-v5-card-top{ gap:6px; }
+.mx-root .mx-cards .mc-v5-card-tile{ width:22px; height:22px; border-radius:7px; font-size:12px; }
+.mx-root .mx-cards .mc-v5-card-kind-name{ font-size:10.5px; letter-spacing:.02em; opacity:.85; }
+.mx-root .mx-cards .mc-v5-card-time{ font-size:10.5px; opacity:.66; font-variant-numeric:tabular-nums; }
+.mx-root .mx-cards .mc-v5-core,
+.mx-root .mx-cards .mc-v5-pin{ font-size:10px; padding:1px 7px; border-radius:999px; opacity:.55; transition:opacity .13s, color .13s; }
+.mx-root .mx-cards .mx-cardwrap:hover .mc-v5-core,
+.mx-root .mx-cards .mx-cardwrap:hover .mc-v5-pin{ opacity:1; }
+.mx-root .mx-cards .mc-v5-card-title{ font-size:14px; font-weight:650; line-height:1.5; letter-spacing:-.01em; margin:2px 0 0; }
+.mx-root .mx-cards .mc-v5-card-insight{ margin-top:1px; }
+.mx-root .mx-cards .mc-v5-insight-k{ font-size:9.5px; padding:0 5px; border-radius:4px; opacity:.72; }
+.mx-root .mx-cards .mc-v5-card-lead{ font-size:11.5px; line-height:1.62; color:var(--mx-dim); }
+.mx-root .mx-cards .mc-v5-card-tags{ gap:4px; margin-top:auto; padding-top:6px; }
+.mx-root .mx-cards .mc-tag{ font-size:10px; padding:1px 7px; border-radius:999px; border-color:transparent;
+  background:rgba(127,127,127,.13); color:var(--mx-dim); }
+.mx-root .mx-cards .mc-tag-type{ background:var(--mx-accent-soft); color:var(--mx-text); }
+.mx-root .mx-cards .mc-v5-card-foot{ font-size:10px; opacity:.66; }
+.mx-root .mx-cards .mc-v5-conn b{ font-variant-numeric:tabular-nums; }
+.mx-root .mx-cards .mc-card-del{ opacity:.3; }
+.mx-root .mx-cards .mx-cardwrap:hover .mc-card-del{ opacity:.85; }
+
 /* ---- \u8BE6\u60C5\uFF1A\u53F3\u4FA7\u62BD\u5C49\uFF08\u7A84\u5C4F\u5168\u5C4F\uFF09 ---- */
 .mx-sheet-mask{ position:fixed; inset:0; z-index:80; background:rgba(6,8,12,.55); display:flex; justify-content:flex-end; animation:mx-fade .16s ease; }
 .mx-sheet{ width:min(760px,100%); height:100%; display:flex; flex-direction:column; background:var(--mx-bg);
@@ -31650,6 +31674,18 @@ ${t("quoteHint")}`,
   __name(activeSrcCount, "activeSrcCount");
   function MinimalLibrary({ lang = "zh", inModal = false, uiMode = "minimal", onSwitchUiMode = null }) {
     const T = MX_TEXT[lang] || MX_TEXT.zh;
+    const embed = (0, import_react5.useMemo)(() => {
+      try {
+        const sp = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
+        const title = String(sp.get("title") || "").trim().slice(0, 40);
+        const accentRaw = String(sp.get("accent") || "").trim();
+        const accent = /^#[0-9a-f]{6}$/i.test(accentRaw) ? accentRaw : "";
+        const hide = String(sp.get("hide") || "").split(",").map((x) => x.trim().toLowerCase()).filter((x) => x === "cards" || x === "flow" || x === "graph");
+        return { title, accent, hide };
+      } catch {
+        return { title: "", accent: "", hide: [] };
+      }
+    }, []);
     const t = (0, import_react5.useCallback)((k) => {
       const mine = MX_TEXT[lang] || MX_TEXT.zh;
       if (mine && mine[k]) return mine[k];
@@ -31694,11 +31730,13 @@ ${t("quoteHint")}`,
     const [total, setTotal] = (0, import_react5.useState)(cache ? cache.total : 0);
     const [loading, setLoading] = (0, import_react5.useState)(!(cache && cache.cards && cache.cards.length));
     const [error, setError] = (0, import_react5.useState)("");
+    const canView = /* @__PURE__ */ __name((v) => !embed.hide.includes(v), "canView");
     const [view, setView] = (0, import_react5.useState)(() => {
-      if (deep.tab === "graph" || deep.tab === "flow") return deep.tab;
-      return boot.current.state.view === "graph" ? "graph" : "cards";
+      if ((deep.tab === "graph" || deep.tab === "flow") && canView(deep.tab)) return deep.tab;
+      if (canView("cards")) return "cards";
+      return canView("flow") ? "flow" : "graph";
     });
-    const [visited, setVisited] = (0, import_react5.useState)(() => new Set(deep.tab === "graph" || deep.tab === "flow" ? [deep.tab] : []));
+    const [visited, setVisited] = (0, import_react5.useState)(() => /* @__PURE__ */ new Set([view]));
     const [query, setQuery] = (0, import_react5.useState)(() => deep.q || boot.current.state.query || "");
     const [kind, setKind] = (0, import_react5.useState)(() => boot.current.state.kind || "all");
     const [tag, setTag] = (0, import_react5.useState)(() => boot.current.state.tag || "");
@@ -32034,265 +32072,283 @@ ${t("quoteHint")}`,
     const knownTotal = Number(overview && overview.total);
     const version2 = overview && (overview.pkgVersion || overview.version) || "";
     const hasNarrowing = !!(String(query || "").trim() || tag || kind && kind !== "all");
-    return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-root memory-eternal-root me-v5", "data-skin": "default", "data-ui-mode": "minimal", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("style", { children: CSS }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("style", { children: MX_CSS }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("header", { className: "mx-top", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "mx-brand", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("img", { className: "mx-logo", src: icon_default, alt: "" }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-brandname", children: T.brand })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(UiModeSwitch, { mode: uiMode, onSwitch: onSwitchUiMode, lang, hint: T.modeHint }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("label", { className: "mx-search", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("svg", { className: "ico", viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1.7", "aria-hidden": "true", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("circle", { cx: "7", cy: "7", r: "4.4" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("path", { d: "M10.4 10.4 14 14", strokeLinecap: "round" })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-            "input",
-            {
-              type: "text",
-              value: query,
-              onChange: (e) => onSearch(e.target.value),
-              placeholder: T.search,
-              "aria-label": T.search,
-              spellCheck: "false"
-            }
-          )
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "mx-sys", title: cloudOn ? T.cloud : T.local, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("i", {}),
-          cloudOn ? T.cloud : T.local,
-          version2 ? " \xB7 v" + String(version2).replace(/^v/, "") : ""
-        ] })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-bar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-seg", role: "tablist", "aria-label": T.brand, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", role: "tab", "data-view": "cards", "aria-selected": view === "cards", className: "mx-segbtn" + (view === "cards" ? " on" : ""), onClick: () => goView("cards"), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "ico", "aria-hidden": "true", children: "\u{1F5C2}\uFE0F" }),
-            T.viewCards
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", role: "tab", "data-view": "flow", "aria-selected": view === "flow", className: "mx-segbtn" + (view === "flow" ? " on" : ""), onClick: () => goView("flow"), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "ico", "aria-hidden": "true", children: "\u{1F500}" }),
-            T.viewFlow
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", role: "tab", "data-view": "graph", "aria-selected": view === "graph", className: "mx-segbtn" + (view === "graph" ? " on" : ""), onClick: () => goView("graph"), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "ico", "aria-hidden": "true", children: "\u{1F578}\uFE0F" }),
-            T.viewGraph
-          ] })
-        ] }),
-        view === "cards" && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-div" }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "mx-chip" + (kind === "all" ? " on" : ""), onClick: () => pickKind("all"), children: [
-            T.kAll,
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-chip-n", children: Number.isFinite(knownTotal) ? knownTotal : total })
-          ] }),
-          kinds.map((k) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "mx-chip" + (kind === k ? " on" : ""), onClick: () => pickKind(k), children: [
-            T[T_LABEL_KEY[k]] || k,
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-chip-n", children: byKind[k] ?? 0 })
-          ] }, k)),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-chip", onClick: () => setAllKinds((v) => !v), children: allKinds ? T.fewer : T.more }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
-            "button",
-            {
-              type: "button",
-              className: "mx-chip" + (hasFilters(srcFilters) ? " on" : ""),
-              onClick: () => setSrcOpen((v) => !v),
-              "aria-expanded": srcOpen,
-              title: T.sourcePanel,
-              children: [
-                T.source,
-                hasFilters(srcFilters) ? " \xB7 " + activeSrcCount(srcFilters) : ""
-              ]
-            }
-          ),
-          tag && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "mx-chip on", onClick: () => {
-            setTag("");
-            patchUiState({ tag: "" });
-            load({ tag: "" });
-          }, children: [
-            tag,
-            " \u2715"
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "mx-count", children: [
-            cards.length,
-            Math.max(knownTotal || 0, total || 0, cards.length) ? " / " + Math.max(knownTotal || 0, total || 0, cards.length) : "",
-            " ",
-            T.cardsUnit
-          ] })
-        ] })
-      ] }),
-      view === "cards" && srcOpen && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-srcbar", children: [
-        [
-          ["bot", T.fBot, facets.bot || []],
-          ["person", T.fPerson, facets.person || []],
-          ["session", T.fSession, facets.session || []],
-          ["memtype", T.fMemtype, facets.memtype || []]
-        ].map(([key, label, list]) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "grp", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "lbl", children: label }),
-          list.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "lbl", children: "\u2014" }) : list.slice(0, 8).map((x) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
-            "button",
-            {
-              type: "button",
-              className: "mx-chip" + (srcFilters[key] === x.value ? " on" : ""),
-              title: x.value,
-              onClick: () => toggleSrc(key, x.value),
-              children: [
-                maskId(x.value),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-chip-n", children: x.n })
-              ]
-            },
-            x.value
-          ))
-        ] }, key)),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "grp", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "lbl", children: T.fScene }),
-          [["group", T.sceneGroup], ["private", T.scenePrivate]].map(([v, label]) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-chip" + (srcFilters.scene === v ? " on" : ""), onClick: () => toggleSrc("scene", v), children: label }, v))
-        ] }),
-        hasFilters(srcFilters) && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "mx-chip", onClick: () => applySrc({ ...EMPTY_FILTERS }), children: [
-          T.clearSrc,
-          " \u2715"
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: { flex: 1 } }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn ghost", style: { padding: "3px 8px", fontSize: 11 }, onClick: runRetag, children: retagBusy ? T.retagPreviewing : T.retag }),
-        !facets.bot.length && !facets.person.length && !facets.session.length && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-note", children: T.noSource }),
-        hasFilters(srcFilters) && !srcServed && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-note", children: T.localFilter })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-main", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-cards", style: { display: view === "cards" ? "block" : "none" }, children: loading && !cards.length ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(CardsSkeleton, { n: 8 }) : error && !cards.length ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-empty", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("b", { children: [
-            "\u26A0 ",
-            T.errorPrefix
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: error }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn", onClick: () => load(), children: T.retry })
-        ] }) : !cards.length ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-empty", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("b", { children: hasNarrowing ? T.noMatchTitle : T.emptyTitle }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: hasNarrowing ? T.noMatchHint : T.emptyHint }),
-          hasNarrowing && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn", onClick: clearFilters, children: T.clear })
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-grid", children: cards.map((card) => {
-            const srcLine = cardSourceLines(card, { zh: lang === "zh" });
-            const cardView = { ...card, tags: userTags(card) };
-            return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-cardwrap", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+      "div",
+      {
+        className: "mx-root memory-eternal-root me-v5",
+        "data-skin": "default",
+        "data-ui-mode": "minimal",
+        style: embed.accent ? { "--mx-accent": embed.accent, "--mx-accent-soft": embed.accent + "26" } : void 0,
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("style", { children: CSS }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("style", { children: MX_CSS }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("header", { className: "mx-top", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "mx-brand", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("img", { className: "mx-logo", src: icon_default, alt: "" }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-brandname", children: embed.title || T.brand })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(UiModeSwitch, { mode: uiMode, onSwitch: onSwitchUiMode, lang, hint: T.modeHint }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("label", { className: "mx-search", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("svg", { className: "ico", viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1.7", "aria-hidden": "true", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("circle", { cx: "7", cy: "7", r: "4.4" }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("path", { d: "M10.4 10.4 14 14", strokeLinecap: "round" })
+              ] }),
               /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-                CardRow,
+                "input",
                 {
-                  card: cardView,
-                  t,
-                  query: query.trim(),
-                  onOpen: openCard,
-                  onDelete: deleteCard,
-                  onTagClick: pickTag,
-                  pinned: pinned.has(card.path),
-                  onPin: togglePin,
-                  onCore: changeKind,
-                  links: connMap[card.path] || 0
+                  type: "text",
+                  value: query,
+                  onChange: (e) => onSearch(e.target.value),
+                  placeholder: T.search,
+                  "aria-label": T.search,
+                  spellCheck: "false"
                 }
-              ),
-              srcLine.has && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-src", title: [srcLine.line1Text, srcLine.line2Text].filter(Boolean).join(" / "), children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-src-l1", children: [
-                  srcLine.scopeLabel && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-dot " + srcLine.tone, "aria-hidden": "true" }),
-                  srcLine.scopeLabel && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-scope " + srcLine.tone, children: srcLine.scopeLabel }),
-                  srcLine.person && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-sep", children: "\xB7" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("b", { children: srcLine.person })
-                  ] }),
-                  srcLine.bot && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-sep", children: "\xB7" }),
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: srcLine.bot })
-                  ] })
-                ] }),
-                srcLine.line2.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-src-l2", children: srcLine.line2.map((seg, i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: 5 }, children: [
-                  i > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-sep", children: "\xB7" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: seg })
-                ] }, seg)) })
-              ] })
-            ] }, card.path);
-          }) }),
-          cards.length < total && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { style: { textAlign: "center", padding: "10px 0 4px" }, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { style: { fontSize: 11, opacity: 0.6 }, children: [
-            cards.length,
-            " / ",
-            total
-          ] }) })
-        ] }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-flowwrap", style: { display: view === "flow" ? "flex" : "none" }, children: visited.has("flow") && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(FlowView, { cards, t, lang, onOpen: openCard, onPick: openColumnInList }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-graphwrap", style: { display: view === "graph" ? "flex" : "none" }, children: visited.has("graph") && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-          GraphView,
-          {
-            t,
-            onOpen: openCard,
-            all: false,
-            onAllChange: () => {
-            },
-            onMutate: () => load({ quiet: true }),
-            active: view === "graph",
-            visible: view === "graph",
-            skin: "default",
-            maxNodes: 300
-          }
-        ) })
-      ] }),
-      sheet && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-sheet-mask", onClick: () => setSheet(null), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-sheet", role: "dialog", "aria-modal": "true", "aria-label": sheet.title || T.open, onClick: (e) => e.stopPropagation(), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-sheet-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "t", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-sheet-title", children: sheet.title || (sheet.loading ? T.loading : "(untitled)") }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-sheet-sub", children: [
-              KIND_EMOJI3[sheet.kind] || "\u{1F4CE}",
-              " ",
-              T[T_LABEL_KEY[sheet.kind] || "kOther"] || sheet.kind,
-              sheet.kind === "core" ? " \xB7 \u2B50 " + T.srcCore : "",
-              sheet.status && sheet.status !== "approved" ? " \xB7 " + (sheet.status === "pending" ? T.pending : T.rejected) : "",
-              sheet.updated ? " \xB7 " + fmtTime2(sheet.updated) : "",
-              sheetBody.meta && sheetBody.meta.length ? " \xB7 " + sheetBody.meta.length + " meta" : ""
+              )
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "mx-sys", title: cloudOn ? T.cloud : T.local, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("i", {}),
+              cloudOn ? T.cloud : T.local,
+              version2 ? " \xB7 v" + String(version2).replace(/^v/, "") : ""
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-x", onClick: () => setSheet(null), title: T.close, "aria-label": T.close, children: "\xD7" })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-sheet-body", children: [
-          sheetSrcRows.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-md-src", "aria-label": T.source, children: sheetSrcRows.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-md-src-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: label }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("b", { title: value, children: value })
-          ] }, label)) }),
-          sheet.loading ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-md", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { className: "md-p", style: { opacity: 0.6 }, children: T.loading }) }) : sheet.error ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-empty", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("b", { children: [
-              "\u26A0 ",
-              T.errorPrefix
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: sheet.error }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn", onClick: () => openCard({ path: sheet.path, title: sheet.title, kind: sheet.kind, status: sheet.status }), children: T.retry })
-          ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-md", dangerouslySetInnerHTML: { __html: sheetBody.html || '<p class="md-p">\u2014</p>' } })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-sheet-foot", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "path", title: sheet.path, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("b", { children: T.source }),
-            " ",
-            sheet.path
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-            "button",
-            {
-              type: "button",
-              className: "mx-btn ghost",
-              onClick: async () => {
-                try {
-                  await navigator.clipboard.writeText(String(sheet.path || ""));
-                  notify(true, T.copied);
-                } catch {
-                }
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-bar", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-seg", role: "tablist", "aria-label": embed.title || T.brand, children: [
+              ["cards", "\u{1F5C2}\uFE0F", T.viewCards],
+              ["flow", "\u{1F500}", T.viewFlow],
+              ["graph", "\u{1F578}\uFE0F", T.viewGraph]
+            ].filter(([k]) => canView(k)).map(([k, ico, label]) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+              "button",
+              {
+                type: "button",
+                role: "tab",
+                "data-view": k,
+                "aria-selected": view === k,
+                className: "mx-segbtn" + (view === k ? " on" : ""),
+                onClick: () => goView(k),
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "ico", "aria-hidden": "true", children: ico }),
+                  label
+                ]
               },
-              children: T.copyPath
-            }
-          ),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn", onClick: () => archiveCard(sheet.path), children: T.archive }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn danger", onClick: () => removeCard(sheet.path), children: T.del })
-        ] })
-      ] }) }),
-      toast && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-toast" + (toast.ok ? "" : " bad"), children: [
-        toast.ok ? "\u2713 " : "\u26A0 ",
-        toast.msg
-      ] })
-    ] });
+              k
+            )) }),
+            view === "cards" && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-div" }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "mx-chip" + (kind === "all" ? " on" : ""), onClick: () => pickKind("all"), children: [
+                T.kAll,
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-chip-n", children: Number.isFinite(knownTotal) ? knownTotal : total })
+              ] }),
+              kinds.map((k) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "mx-chip" + (kind === k ? " on" : ""), onClick: () => pickKind(k), children: [
+                T[T_LABEL_KEY[k]] || k,
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-chip-n", children: byKind[k] ?? 0 })
+              ] }, k)),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-chip", onClick: () => setAllKinds((v) => !v), children: allKinds ? T.fewer : T.more }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: "mx-chip" + (hasFilters(srcFilters) ? " on" : ""),
+                  onClick: () => setSrcOpen((v) => !v),
+                  "aria-expanded": srcOpen,
+                  title: T.sourcePanel,
+                  children: [
+                    T.source,
+                    hasFilters(srcFilters) ? " \xB7 " + activeSrcCount(srcFilters) : ""
+                  ]
+                }
+              ),
+              tag && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "mx-chip on", onClick: () => {
+                setTag("");
+                patchUiState({ tag: "" });
+                load({ tag: "" });
+              }, children: [
+                tag,
+                " \u2715"
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "mx-count", children: [
+                cards.length,
+                Math.max(knownTotal || 0, total || 0, cards.length) ? " / " + Math.max(knownTotal || 0, total || 0, cards.length) : "",
+                " ",
+                T.cardsUnit
+              ] })
+            ] })
+          ] }),
+          view === "cards" && srcOpen && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-srcbar", children: [
+            [
+              ["bot", T.fBot, facets.bot || []],
+              ["person", T.fPerson, facets.person || []],
+              ["session", T.fSession, facets.session || []],
+              ["memtype", T.fMemtype, facets.memtype || []]
+            ].map(([key, label, list]) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "grp", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "lbl", children: label }),
+              list.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "lbl", children: "\u2014" }) : list.slice(0, 8).map((x) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: "mx-chip" + (srcFilters[key] === x.value ? " on" : ""),
+                  title: x.value,
+                  onClick: () => toggleSrc(key, x.value),
+                  children: [
+                    maskId(x.value),
+                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-chip-n", children: x.n })
+                  ]
+                },
+                x.value
+              ))
+            ] }, key)),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "grp", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "lbl", children: T.fScene }),
+              [["group", T.sceneGroup], ["private", T.scenePrivate]].map(([v, label]) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-chip" + (srcFilters.scene === v ? " on" : ""), onClick: () => toggleSrc("scene", v), children: label }, v))
+            ] }),
+            hasFilters(srcFilters) && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "mx-chip", onClick: () => applySrc({ ...EMPTY_FILTERS }), children: [
+              T.clearSrc,
+              " \u2715"
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: { flex: 1 } }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn ghost", style: { padding: "3px 8px", fontSize: 11 }, onClick: runRetag, children: retagBusy ? T.retagPreviewing : T.retag }),
+            !facets.bot.length && !facets.person.length && !facets.session.length && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-note", children: T.noSource }),
+            hasFilters(srcFilters) && !srcServed && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-note", children: T.localFilter })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-main", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-cards", style: { display: view === "cards" ? "block" : "none" }, children: loading && !cards.length ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(CardsSkeleton, { n: 8 }) : error && !cards.length ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-empty", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("b", { children: [
+                "\u26A0 ",
+                T.errorPrefix
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: error }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn", onClick: () => load(), children: T.retry })
+            ] }) : !cards.length ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-empty", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("b", { children: hasNarrowing ? T.noMatchTitle : T.emptyTitle }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: hasNarrowing ? T.noMatchHint : T.emptyHint }),
+              hasNarrowing && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn", onClick: clearFilters, children: T.clear })
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-grid", children: cards.map((card) => {
+                const srcLine = cardSourceLines(card, { zh: lang === "zh" });
+                const cardView = { ...card, tags: userTags(card) };
+                return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-cardwrap", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                    CardRow,
+                    {
+                      card: cardView,
+                      t,
+                      query: query.trim(),
+                      onOpen: openCard,
+                      onDelete: deleteCard,
+                      onTagClick: pickTag,
+                      pinned: pinned.has(card.path),
+                      onPin: togglePin,
+                      onCore: changeKind,
+                      links: connMap[card.path] || 0
+                    }
+                  ),
+                  srcLine.has && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-src", title: [srcLine.line1Text, srcLine.line2Text].filter(Boolean).join(" / "), children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-src-l1", children: [
+                      srcLine.scopeLabel && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "mx-src-scope " + srcLine.tone, children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-hidden": "true", children: srcLine.tone === "private" ? "\u{1F4AC}" : "\u{1F465}" }),
+                        " ",
+                        srcLine.scopeLabel
+                      ] }),
+                      srcLine.person && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-sep", children: "\xB7" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("b", { children: srcLine.person })
+                      ] }),
+                      srcLine.bot && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-sep", children: "\xB7" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: srcLine.bot })
+                      ] })
+                    ] }),
+                    srcLine.line2.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-src-l2", children: srcLine.line2.map((seg, i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: 5 }, children: [
+                      i > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mx-src-sep", children: "\xB7" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: seg })
+                    ] }, seg)) })
+                  ] })
+                ] }, card.path);
+              }) }),
+              cards.length < total && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { style: { textAlign: "center", padding: "10px 0 4px" }, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { style: { fontSize: 11, opacity: 0.6 }, children: [
+                cards.length,
+                " / ",
+                total
+              ] }) })
+            ] }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-flowwrap", style: { display: view === "flow" ? "flex" : "none" }, children: visited.has("flow") && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(FlowView, { cards, t, lang, onOpen: openCard, onPick: openColumnInList }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-graphwrap", style: { display: view === "graph" ? "flex" : "none" }, children: visited.has("graph") && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              GraphView,
+              {
+                t,
+                onOpen: openCard,
+                all: false,
+                onAllChange: () => {
+                },
+                onMutate: () => load({ quiet: true }),
+                active: view === "graph",
+                visible: view === "graph",
+                skin: "default",
+                maxNodes: 300
+              }
+            ) })
+          ] }),
+          sheet && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-sheet-mask", onClick: () => setSheet(null), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-sheet", role: "dialog", "aria-modal": "true", "aria-label": sheet.title || T.open, onClick: (e) => e.stopPropagation(), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-sheet-head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "t", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-sheet-title", children: sheet.title || (sheet.loading ? T.loading : "(untitled)") }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-sheet-sub", children: [
+                  KIND_EMOJI3[sheet.kind] || "\u{1F4CE}",
+                  " ",
+                  T[T_LABEL_KEY[sheet.kind] || "kOther"] || sheet.kind,
+                  sheet.kind === "core" ? " \xB7 \u2B50 " + T.srcCore : "",
+                  sheet.status && sheet.status !== "approved" ? " \xB7 " + (sheet.status === "pending" ? T.pending : T.rejected) : "",
+                  sheet.updated ? " \xB7 " + fmtTime2(sheet.updated) : "",
+                  sheetBody.meta && sheetBody.meta.length ? " \xB7 " + sheetBody.meta.length + " meta" : ""
+                ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-x", onClick: () => setSheet(null), title: T.close, "aria-label": T.close, children: "\xD7" })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-sheet-body", children: [
+              sheetSrcRows.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-md-src", "aria-label": T.source, children: sheetSrcRows.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-md-src-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: label }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("b", { title: value, children: value })
+              ] }, label)) }),
+              sheet.loading ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-md", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { className: "md-p", style: { opacity: 0.6 }, children: T.loading }) }) : sheet.error ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-empty", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("b", { children: [
+                  "\u26A0 ",
+                  T.errorPrefix
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { children: sheet.error }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn", onClick: () => openCard({ path: sheet.path, title: sheet.title, kind: sheet.kind, status: sheet.status }), children: T.retry })
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mx-md", dangerouslySetInnerHTML: { __html: sheetBody.html || '<p class="md-p">\u2014</p>' } })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-sheet-foot", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "path", title: sheet.path, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("b", { children: T.source }),
+                " ",
+                sheet.path
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "mx-btn ghost",
+                  onClick: async () => {
+                    try {
+                      await navigator.clipboard.writeText(String(sheet.path || ""));
+                      notify(true, T.copied);
+                    } catch {
+                    }
+                  },
+                  children: T.copyPath
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn", onClick: () => archiveCard(sheet.path), children: T.archive }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mx-btn danger", onClick: () => removeCard(sheet.path), children: T.del })
+            ] })
+          ] }) }),
+          toast && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mx-toast" + (toast.ok ? "" : " bad"), children: [
+            toast.ok ? "\u2713 " : "\u26A0 ",
+            toast.msg
+          ] })
+        ]
+      }
+    );
   }
   __name(MinimalLibrary, "MinimalLibrary");
 
