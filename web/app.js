@@ -17628,7 +17628,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.57.0-beta.10" : "";
+  var CLIENT_VERSION = true ? "0.57.0-beta.11" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react3.useState)("");
     const runCmd = "dsh-memory tui";
@@ -17909,7 +17909,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-03T00:59:09+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-03T08:42:42+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react3.useState)(0);
@@ -30844,6 +30844,15 @@ ${t("quoteHint")}`,
     return typeof navigator !== "undefined" && String(navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
   }
   __name(initialLang, "initialLang");
+  function chunkUrl() {
+    try {
+      const self = [...document.scripts].find((s) => /(^|\/)app\.js(\?|#|$)/.test(s.src || ""));
+      if (self && self.src) return self.src.replace(/[?#].*$/, "").replace(/[^/]*$/, "") + "minimal.js";
+    } catch {
+    }
+    return "minimal.js";
+  }
+  __name(chunkUrl, "chunkUrl");
   function WebApp() {
     const [lang, setLang] = (0, import_react4.useState)(initialLang);
     const [mode, setMode] = (0, import_react4.useState)(readUiMode);
@@ -30884,7 +30893,7 @@ ${t("quoteHint")}`,
       let dead = false;
       setChunkState("loading");
       const s = document.createElement("script");
-      s.src = "/minimal.js";
+      s.src = chunkUrl();
       s.async = true;
       s.onload = () => {
         if (dead) return;

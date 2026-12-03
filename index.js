@@ -2148,7 +2148,7 @@ export function apply(ctx, config) {
               return res.end('not found')
             }
           }
-          if (pathname === API_PREFIX + '/ui/app' || pathname === API_PREFIX + '/ui/config' || pathname === API_PREFIX + '/ui/app.js') {
+          if (pathname === API_PREFIX + '/ui/app' || pathname === API_PREFIX + '/ui/config' || pathname === API_PREFIX + '/ui/app.js' || pathname === API_PREFIX + '/ui/minimal.js') {
             const { readFile } = fs
             const webRoot = path.join(PACKAGE_ROOT, 'web')
             if (pathname.endsWith('app.js')) {
@@ -2160,6 +2160,23 @@ export function apply(ctx, config) {
               headers['Content-Length'] = out.length
               res.writeHead(200, headers)
               return res.end(out)
+            }
+            // 极简版 chunk：内嵌面板这条路也要有（app.js 按自身所在目录拼 minimal.js）。
+            // 只加独立 Web 的 /minimal.js 会漏掉这里 —— 面板里切极简版就是 404。
+            if (pathname.endsWith('minimal.js')) {
+              let mbuf
+              try {
+                mbuf = await readFile(path.join(webRoot, 'minimal.js'))
+              } catch (error) {
+                if (!isMissingFile(error)) throw error
+                mbuf = Buffer.from('window.__MX_MINIMAL_ERR = "missing";\n', 'utf8')
+              }
+              const mh = { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store', 'Vary': 'Accept-Encoding' }
+              const enc = encodeBody(res, mbuf)
+              if (enc.encoding) mh['Content-Encoding'] = enc.encoding
+              mh['Content-Length'] = enc.body.length
+              res.writeHead(200, mh)
+              return res.end(enc.body)
             }
             const buf = await readFile(path.join(webRoot, 'index.html'))
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })

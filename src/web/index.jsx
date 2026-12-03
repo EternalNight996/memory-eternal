@@ -42,6 +42,24 @@ function initialLang() {
   return (typeof navigator !== 'undefined' && String(navigator.language || '').toLowerCase().startsWith('zh')) ? 'zh' : 'en'
 }
 
+/**
+ * 极简版 chunk 的 URL：**跟着加载本页的那支 app.js 走**，不能写死绝对路径。
+ *
+ * 为什么：本轮 UI 有两个入口，
+ *   · 独立 Web UI：`/app.js` + `/minimal.js`
+ *   · 宿主内嵌面板：`/memory-eternal/api/ui/app.js` + `/memory-eternal/api/ui/minimal.js`
+ *     （index.html 里写的是相对路径 `src="app.js"`，就是为了跟着路由走）
+ * 写死 `/minimal.js` 时，内嵌面板会去**宿主源**（app.asar）请求，得到 404 ——
+ * 用户看到的就是「极简版没能加载」。这里从 app.js 的 src 推出目录，两条路径都成立。
+ */
+function chunkUrl() {
+  try {
+    const self = [...document.scripts].find((s) => /(^|\/)app\.js(\?|#|$)/.test(s.src || ''))
+    if (self && self.src) return self.src.replace(/[?#].*$/, '').replace(/[^/]*$/, '') + 'minimal.js'
+  } catch { /* 落到下面的相对路径 */ }
+  return 'minimal.js'
+}
+
 function WebApp() {
   const [lang, setLang] = useState(initialLang)
   // 模式：首屏按 URL > localStorage > 默认 算一次；之后由分段控件驱动
@@ -85,7 +103,7 @@ function WebApp() {
     let dead = false
     setChunkState('loading')
     const s = document.createElement('script')
-    s.src = '/minimal.js'
+    s.src = chunkUrl()
     s.async = true
     s.onload = () => {
       if (dead) return
