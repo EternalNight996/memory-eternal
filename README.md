@@ -15,6 +15,11 @@
 本地 SQLite 知识库 + 人工审核闸门，一份库同时服务 DSH、Claude Code、Codex、Cursor 和任何 MCP 客户端。
 写入先排队、人批了才进库；读取走 FTS5 + 向量召回，省 token 且可核对。
 
+> **v0.57.0（正式版）**：新增**两套界面**（经典版 / 极简版，顶栏一键切、不刷新不丢状态）、
+> **分流视图**、卡片**两行来源**、宿主嵌入参数；极简版拆成独立 chunk，经典版首屏只多 **1.7 KB**。
+> 细节见 [更新日志](https://github.com/EternalNight996/memory-eternal/blob/main/docs/CHANGELOG.md) ·
+> [性能实测](https://github.com/EternalNight996/memory-eternal/blob/main/docs/PERF.md)。
+
 ---
 
 ## ✨ 三个核心
@@ -129,6 +134,9 @@ dsh-memory cloud keys issue --owner alice --note laptop # 签发访问密钥（m
 | 宿主挂载细节 | [docs/INTEGRATIONS.md](https://github.com/EternalNight996/memory-eternal/blob/main/docs/INTEGRATIONS.md) |
 | 皮肤与主题 | [docs/UI-SKINS.md](https://github.com/EternalNight996/memory-eternal/blob/main/docs/UI-SKINS.md) |
 | 更新日志 | [docs/CHANGELOG.md](https://github.com/EternalNight996/memory-eternal/blob/main/docs/CHANGELOG.md) |
+
+**版本通道**：`vX.Y.Z` 是正式版（npm `latest` + GitHub Release + Gitee Release）；
+`vX.Y.Z-beta.N` / `-rc.N` 只发 GitHub Pre-release，不进 `latest`。
 
 ## 📄 License
 

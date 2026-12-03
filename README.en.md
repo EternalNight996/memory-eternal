@@ -15,6 +15,12 @@
 A local SQLite knowledge base with a human review gate. One vault serves DSH, Claude Code, Codex, Cursor
 and any MCP client. Writes queue up for approval; reads use FTS5 + vector recall.
 
+> **v0.57.0 (stable)**: **two UI templates** (Classic / Minimal — switch in the top bar, no reload, no lost
+> state), a **Flow view**, **two-line source rows** on cards, host embedding params; the Minimal UI ships as
+> its own chunk, so classic users pay only **+1.7 KB** on first paint. See
+> [CHANGELOG](https://github.com/EternalNight996/memory-eternal/blob/main/docs/CHANGELOG.md) ·
+> [PERF](https://github.com/EternalNight996/memory-eternal/blob/main/docs/PERF.md).
+
 ---
 
 ## ✨ The three things that matter
@@ -118,6 +124,9 @@ configurable count/char budget. Never store secret values in a core card — sto
   hosts [docs/INTEGRATIONS.md](https://github.com/EternalNight996/memory-eternal/blob/main/docs/INTEGRATIONS.md)
 - Skins [docs/UI-SKINS.md](https://github.com/EternalNight996/memory-eternal/blob/main/docs/UI-SKINS.md) ·
   changelog [docs/CHANGELOG.md](https://github.com/EternalNight996/memory-eternal/blob/main/docs/CHANGELOG.md)
+
+**Release channels**: `vX.Y.Z` is stable (npm `latest` + GitHub Release + Gitee Release);
+`vX.Y.Z-beta.N` / `-rc.N` are GitHub Pre-releases only and never move `latest`.
 
 ## 📄 License
 
