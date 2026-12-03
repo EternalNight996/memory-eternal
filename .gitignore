@@ -46,3 +46,6 @@ private/license-public.pem
 # 两套 UI（经典版 / 极简版）切换验收产物：node scripts/ui-mode-check.mjs 的截图
 .ui-mode/
 .ui-mode-*/
+# 内嵌面板回归产物：node scripts/ui-embed-check.mjs 的截图
+.ui-embed/
+.ui-embed-*/
