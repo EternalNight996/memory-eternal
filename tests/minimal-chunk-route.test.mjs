@@ -9,12 +9,15 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p) => readFileSync(path.join(root, p), 'utf8')
 
-test('app.js 里的 chunk 地址按 app.js 自身目录推导（不写死绝对路径）', () => {
+test('app.js 里的 chunk 地址是同目录优先 + 兜底链（不写死单一绝对路径）', () => {
   const app = read('web/app.js')
   assert.ok(app.includes('__MX_Minimal'), 'app.js 应引用极简版 chunk 的注册标记')
-  // 关键：从 script 标签 src 推目录，而不是 '/minimal.js'
+  // 第一跳必须是「跟着加载本页的 app.js 所在目录」——内嵌面板靠这个落到 /memory-eternal/api/ui/minimal.js
   assert.match(app, /document\.scripts/, 'app.js 应从 document.scripts 里找 app.js 的地址')
-  assert.ok(!/["']\/minimal\.js["']/.test(app), '不能写死 "/minimal.js"：内嵌面板会打到宿主源 404')
+  assert.match(app, /minimal\.js/, 'app.js 应引用 minimal.js')
+  // 兜底链：站点根 + web-info 报出的本地实例（宿主路由未重启时的活路）
+  assert.match(app, /web-info/, 'app.js 应通过 /api/web-info 兜底到本地实例')
+  assert.match(app, /chunkCandidates|127\.0\.0\.1/, 'app.js 应有候选地址兜底逻辑')
 })
 
 test('两条入口都提供 minimal.js：独立 Web + 宿主内嵌面板', () => {

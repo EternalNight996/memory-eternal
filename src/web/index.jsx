@@ -43,21 +43,46 @@ function initialLang() {
 }
 
 /**
- * 极简版 chunk 的 URL：**跟着加载本页的那支 app.js 走**，不能写死绝对路径。
- *
- * 为什么：本轮 UI 有两个入口，
- *   · 独立 Web UI：`/app.js` + `/minimal.js`
- *   · 宿主内嵌面板：`/memory-eternal/api/ui/app.js` + `/memory-eternal/api/ui/minimal.js`
- *     （index.html 里写的是相对路径 `src="app.js"`，就是为了跟着路由走）
- * 写死 `/minimal.js` 时，内嵌面板会去**宿主源**（app.asar）请求，得到 404 ——
- * 用户看到的就是「极简版没能加载」。这里从 app.js 的 src 推出目录，两条路径都成立。
+ * 加载一个 <script>，返回是否 load 成功（不抛异常、不 block）。
  */
-function chunkUrl() {
+function loadScript(src) {
+  return new Promise((resolve) => {
+    const s = document.createElement('script')
+    s.src = src
+    s.async = true
+    s.onload = () => resolve(true)
+    s.onerror = () => resolve(false)
+    document.head.appendChild(s)
+  })
+}
+
+/**
+ * 极简版 chunk 的候选地址（按优先级）：
+ *  1. 加载本页那支 app.js 的同目录 —— 独立 Web 是 /minimal.js，宿主内嵌面板是 /memory-eternal/api/ui/minimal.js
+ *  2. 站点根 /minimal.js —— 有些宿主把 UI 挂在子路径但静态资源仍在根
+ *  3. 本地常驻实例（/api/web-info 会报 port，通常是 7999）—— 插件路由还没重启生效时的兜底
+ * 用 Set 去重；拿不到 web-info 就跳过第 3 条。
+ */
+async function chunkCandidates() {
+  const list = []
+  const dir = (() => {
+    try {
+      const self = [...document.scripts].find((s) => /(^|\/)app\.js(\?|#|$)/.test(s.src || ''))
+      if (self && self.src) return self.src.replace(/[?#].*$/, '').replace(/[^/]*$/, '')
+    } catch { /* 忽略 */ }
+    return ''
+  })()
+  if (dir) list.push(dir + 'minimal.js')
+  list.push('minimal.js', '/minimal.js')
   try {
-    const self = [...document.scripts].find((s) => /(^|\/)app\.js(\?|#|$)/.test(s.src || ''))
-    if (self && self.src) return self.src.replace(/[?#].*$/, '').replace(/[^/]*$/, '') + 'minimal.js'
-  } catch { /* 落到下面的相对路径 */ }
-  return 'minimal.js'
+    const r = await fetch('/memory-eternal/api/web-info', { headers: { accept: 'application/json' } })
+    const j = await r.json()
+    const port = Number(j && (j.port || j.webPort))
+    const url = j && j.url ? String(j.url).replace(/\/+$/, '') : ''
+    if (port > 0) list.push('http://127.0.0.1:' + port + '/minimal.js')
+    if (url && !list.some((x) => x.startsWith(url))) list.push(url + '/minimal.js')
+  } catch { /* 老宿主没有 web-info：跳过兜底 */ }
+  return [...new Set(list)]
 }
 
 function WebApp() {
@@ -94,7 +119,7 @@ function WebApp() {
   const t = useMemo(() => (key) => (lang === 'zh' ? ZH : EN)[key] ?? ZH[key] ?? key, [lang])
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
 
-  // 极简版 chunk 的按需加载：只有模式是 minimal 且组件还没就绪时才去拉 web/minimal.js。
+  // 极简版 chunk 的按需加载：只有模式是 minimal 且组件还没就绪时才去拉 minimal.js。
   // 失败/缺文件时**不白屏**：给出「重试 / 切回经典版」，并在控制台留原因。
   const [Minimal, setMinimal] = useState(() => (typeof window !== 'undefined' && window.__MX_Minimal) || null)
   const [chunkState, setChunkState] = useState('idle') // idle | loading | error
@@ -102,20 +127,27 @@ function WebApp() {
     if (mode !== 'minimal' || Minimal) return undefined
     let dead = false
     setChunkState('loading')
-    const s = document.createElement('script')
-    s.src = chunkUrl()
-    s.async = true
-    s.onload = () => {
-      if (dead) return
-      if (window.__MX_Minimal) { setMinimal(() => window.__MX_Minimal); setChunkState('idle') }
-      else { setChunkState('error'); console.warn('[memory-eternal] minimal.js 已加载但没有注册组件（可能装的是缺文件的版本）') }
-    }
-    s.onerror = () => {
-      if (dead) return
-      setChunkState('error')
-      console.warn('[memory-eternal] 加载 /minimal.js 失败：极简版代码缺失或服务端未提供该文件')
-    }
-    document.head.appendChild(s)
+    ;(async () => {
+      // 逐个候选地址试（同目录 → 站点根 → web-info 报出来的本地实例）。
+      // 为什么要链式兜底：宿主插件是**进程内代码**，新路由要重启宿主才生效；
+      // 但 app.js 是每次请求从磁盘读的。于是会出现「页面是新版、路由是旧版」的窗口期 ——
+      // 这时同目录 404，退到本地常驻实例（web-info 给的 7999）就能正常把极简版挂起来。
+      const urls = await chunkCandidates()
+      for (const url of urls) {
+        if (dead || window.__MX_Minimal) break
+        const ok = await loadScript(url)
+        if (!ok) { console.warn('[memory-eternal] 加载极简版 chunk 失败：' + url); continue }
+        if (window.__MX_Minimal) {
+          if (!dead) { setMinimal(() => window.__MX_Minimal); setChunkState('idle') }
+          return
+        }
+        console.warn('[memory-eternal] 这个地址的 minimal.js 没注册组件（版本不匹配？）：' + url)
+      }
+      if (!dead) {
+        setChunkState('error')
+        console.warn('[memory-eternal] 所有候选地址都拿不到极简版 chunk：' + urls.join(' , '))
+      }
+    })()
     return () => { dead = true }
   }, [mode, Minimal])
 

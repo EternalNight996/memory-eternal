@@ -17628,7 +17628,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.57.0-beta.11" : "";
+  var CLIENT_VERSION = true ? "0.57.0-beta.12" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react3.useState)("");
     const runCmd = "dsh-memory tui";
@@ -17909,7 +17909,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-03T08:42:42+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-03T11:31:13+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react3.useState)(0);
@@ -30844,15 +30844,41 @@ ${t("quoteHint")}`,
     return typeof navigator !== "undefined" && String(navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
   }
   __name(initialLang, "initialLang");
-  function chunkUrl() {
+  function loadScript(src) {
+    return new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+  }
+  __name(loadScript, "loadScript");
+  async function chunkCandidates() {
+    const list = [];
+    const dir = (() => {
+      try {
+        const self = [...document.scripts].find((s) => /(^|\/)app\.js(\?|#|$)/.test(s.src || ""));
+        if (self && self.src) return self.src.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
+      } catch {
+      }
+      return "";
+    })();
+    if (dir) list.push(dir + "minimal.js");
+    list.push("minimal.js", "/minimal.js");
     try {
-      const self = [...document.scripts].find((s) => /(^|\/)app\.js(\?|#|$)/.test(s.src || ""));
-      if (self && self.src) return self.src.replace(/[?#].*$/, "").replace(/[^/]*$/, "") + "minimal.js";
+      const r = await fetch("/memory-eternal/api/web-info", { headers: { accept: "application/json" } });
+      const j = await r.json();
+      const port = Number(j && (j.port || j.webPort));
+      const url = j && j.url ? String(j.url).replace(/\/+$/, "") : "";
+      if (port > 0) list.push("http://127.0.0.1:" + port + "/minimal.js");
+      if (url && !list.some((x) => x.startsWith(url))) list.push(url + "/minimal.js");
     } catch {
     }
-    return "minimal.js";
+    return [...new Set(list)];
   }
-  __name(chunkUrl, "chunkUrl");
+  __name(chunkCandidates, "chunkCandidates");
   function WebApp() {
     const [lang, setLang] = (0, import_react4.useState)(initialLang);
     const [mode, setMode] = (0, import_react4.useState)(readUiMode);
@@ -30892,25 +30918,29 @@ ${t("quoteHint")}`,
       if (mode !== "minimal" || Minimal) return void 0;
       let dead = false;
       setChunkState("loading");
-      const s = document.createElement("script");
-      s.src = chunkUrl();
-      s.async = true;
-      s.onload = () => {
-        if (dead) return;
-        if (window.__MX_Minimal) {
-          setMinimal(() => window.__MX_Minimal);
-          setChunkState("idle");
-        } else {
-          setChunkState("error");
-          console.warn("[memory-eternal] minimal.js \u5DF2\u52A0\u8F7D\u4F46\u6CA1\u6709\u6CE8\u518C\u7EC4\u4EF6\uFF08\u53EF\u80FD\u88C5\u7684\u662F\u7F3A\u6587\u4EF6\u7684\u7248\u672C\uFF09");
+      (async () => {
+        const urls = await chunkCandidates();
+        for (const url of urls) {
+          if (dead || window.__MX_Minimal) break;
+          const ok = await loadScript(url);
+          if (!ok) {
+            console.warn("[memory-eternal] \u52A0\u8F7D\u6781\u7B80\u7248 chunk \u5931\u8D25\uFF1A" + url);
+            continue;
+          }
+          if (window.__MX_Minimal) {
+            if (!dead) {
+              setMinimal(() => window.__MX_Minimal);
+              setChunkState("idle");
+            }
+            return;
+          }
+          console.warn("[memory-eternal] \u8FD9\u4E2A\u5730\u5740\u7684 minimal.js \u6CA1\u6CE8\u518C\u7EC4\u4EF6\uFF08\u7248\u672C\u4E0D\u5339\u914D\uFF1F\uFF09\uFF1A" + url);
         }
-      };
-      s.onerror = () => {
-        if (dead) return;
-        setChunkState("error");
-        console.warn("[memory-eternal] \u52A0\u8F7D /minimal.js \u5931\u8D25\uFF1A\u6781\u7B80\u7248\u4EE3\u7801\u7F3A\u5931\u6216\u670D\u52A1\u7AEF\u672A\u63D0\u4F9B\u8BE5\u6587\u4EF6");
-      };
-      document.head.appendChild(s);
+        if (!dead) {
+          setChunkState("error");
+          console.warn("[memory-eternal] \u6240\u6709\u5019\u9009\u5730\u5740\u90FD\u62FF\u4E0D\u5230\u6781\u7B80\u7248 chunk\uFF1A" + urls.join(" , "));
+        }
+      })();
       return () => {
         dead = true;
       };
