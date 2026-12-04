@@ -32,6 +32,9 @@ jobs:
     name: Build & publish
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # 有没有配置 NPM_TOKEN：字符串化后供后续步骤 if 判断（secrets 不能在 if 里直接用）
+    env:
+      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -111,8 +114,14 @@ jobs:
         if: ${{ steps.channel.outputs.prerelease != 'true' && steps.npmcheck.outputs.exists != 'true' && github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: npm publish --access public --dry-run
 
+      - name: Publish (Granular token)
+        if: ${{ env.HAS_NPM_TOKEN == 'true' && steps.channel.outputs.prerelease != 'true' && steps.npmcheck.outputs.exists != 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)) }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --provenance
+
       - name: Publish (OIDC trusted publishing)
-        if: ${{ steps.channel.outputs.prerelease != 'true' && steps.npmcheck.outputs.exists != 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)) }}
+        if: ${{ env.HAS_NPM_TOKEN != 'true' && steps.channel.outputs.prerelease != 'true' && steps.npmcheck.outputs.exists != 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)) }}
         run: npm publish --access public --provenance
 
       - name: Summary
