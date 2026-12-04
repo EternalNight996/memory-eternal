@@ -306,6 +306,22 @@ const main = async () => {
     check('网格自适应多列（宽屏 ≥2 列）', !!geo && geo.cols >= 2, 'cols=' + (geo && geo.cols))
     check('卡片高度合理（没塌陷）', !!geo && geo.cardH >= 60 && geo.cardH <= 400, 'cardH=' + (geo && geo.cardH) + 'px')
     check('一屏至少能看 8 张', !!geo && geo.fit >= 8, 'fit=' + (geo && geo.fit) + ' 张/屏（' + (geo && geo.listH) + 'px 可视）')
+    // 大库（>150 张）必须有「加载更多」：否则 151 张以后的卡只能靠搜索才看得到。
+    const more = await cdp.eval(`(() => {
+      const btn = document.querySelector('.mx-more .mx-btn')
+      const n = () => document.querySelectorAll('.mx-cards .mc-cardrow').length
+      return { has: !!btn, before: n(), label: btn ? (btn.innerText || '').trim() : '' }
+    })()`)
+    const total = await cdp.eval(`Number((document.querySelector('.mx-more-n') || { innerText: '0 / 0' }).innerText.split('/').pop().trim()) || 0`)
+    if (total > more.before) {
+      await cdp.eval(`(() => { const b = document.querySelector('.mx-more .mx-btn'); if (b) b.click(); return !!b })()`)
+      let grew = 0
+      for (let i = 0; i < 60; i++) { grew = await cdp.eval(`document.querySelectorAll('.mx-cards .mc-cardrow').length`); if (grew > more.before) break; await sleep(200) }
+      check('大库能「加载更多」（151 张以后也看得到）', more.has && grew > more.before, '卡片 ' + more.before + ' → ' + grew + ' / 共 ' + total + '，按钮="' + more.label + '"')
+      // 回到最初一页，避免影响后面的分流/维度断言
+      await cdp.goto(BASE + '?ui=minimal')
+      await sleep(1800)
+    }
     await cdp.shot(path.join(OUT, '7-minimal-cards.png'))
 
     // ---------- 5d. 分流视图（流程图形态：源 → 总线 → 按类型分列） ----------

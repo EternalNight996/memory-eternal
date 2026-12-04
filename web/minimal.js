@@ -549,6 +549,7 @@
   // src/client/minimal.tsx
   var API = "/memory-eternal/api";
   var PAGE_LIMIT = 150;
+  var MORE_HINT = 600;
   var MX_TEXT = {
     zh: {
       brand: "\u8BB0\u5FC6\u5E93",
@@ -798,7 +799,14 @@
    \u8FD9\u6837\u6765\u6E90\u5C5E\u4E8E\u5361\u7247\u672C\u8EAB\uFF0C\u800C\u4E0D\u662F\u6D6E\u5728\u5361\u7247\u5916\u9762\u7684\u6CE8\u811A\u3002 */
 .mx-cardwrap{ display:flex; flex-direction:column; min-width:0; box-sizing:border-box;
   padding:16px 18px; border:1px solid var(--mx-line); border-radius:14px; min-height:190px;
-  background:var(--mx-panel); transition:border-color .13s, box-shadow .13s, transform .13s; }
+  background:var(--mx-panel); transition:border-color .13s, box-shadow .13s, transform .13s;
+  /* \u5C4F\u5916\u5361\u7247\u4E0D\u53C2\u4E0E\u5E03\u5C40\u4E0E\u7ED8\u5236\uFF1A1 \u4E07+ \u5F20\u5E93\u300C\u52A0\u8F7D\u66F4\u591A\u300D\u540E\u6EDA\u52A8\u4ECD\u7136\u987A\u6ED1\u7684\u5173\u952E
+     \uFF08\u7EAF CSS \u865A\u62DF\u5316\uFF0C\u4E0D\u9700\u8981 JS \u7B97\u884C\u9AD8\uFF09\u3002contain-intrinsic-size \u7ED9\u4E00\u4E2A\u5360\u4F4D\u9AD8\u5EA6\uFF0C\u907F\u514D\u6EDA\u52A8\u6761\u8DF3\u52A8\u3002 */
+  content-visibility:auto; contain-intrinsic-size:auto 190px; }
+/* \u52A0\u8F7D\u66F4\u591A\uFF1A\u5E95\u90E8\u6309\u94AE + \u8BA1\u6570 + \u5230\u91CF\u540E\u7684\u7B5B\u9009\u63D0\u793A */
+.mx-more{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 12px; padding:14px 0 6px; }
+.mx-more-n{ font-size:11px; opacity:.6; font-variant-numeric:tabular-nums; }
+.mx-more-hint{ flex-basis:100%; text-align:center; font-size:11px; color:#fbbf24; opacity:.9; }
 .mx-cardwrap:hover{ border-color:var(--mx-accent); box-shadow:0 10px 30px rgba(0,0,0,.28); }
 .mx-root .mx-cards .mx-cardwrap .mc-cardrow{ padding:0; border:0; border-radius:0; background:transparent;
   min-height:0; box-shadow:none; gap:8px; flex:1; }
@@ -1120,6 +1128,36 @@
         if (seq === seqRef.current) setLoading(false);
       }
     }, [query, kind, tag, srcFilters]);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const loadMore = useCallback(async () => {
+      if (loadingMore) return;
+      if (rawCards.length >= total) return;
+      const mySeq = seqRef.current;
+      setLoadingMore(true);
+      try {
+        const qs = new URLSearchParams();
+        if (kind && kind !== "all") qs.set("kind", kind);
+        if (String(query).trim()) qs.set("q", String(query).trim());
+        if (tag) qs.set("tag", tag);
+        const extra = filterToQuery(srcFilters);
+        for (const key of Object.keys(extra)) qs.set(key, extra[key]);
+        qs.set("status", "all");
+        qs.set("limit", String(PAGE_LIMIT));
+        qs.set("offset", String(rawCards.length));
+        const r = await fetch(`${API}/cards?${qs.toString()}`).then((x) => x.json()).catch(() => null);
+        if (mySeq !== seqRef.current) return;
+        if (r && r.ok) {
+          const more = Array.isArray(r.cards) ? r.cards : [];
+          setRawCards((prev) => {
+            const seen = new Set(prev.map((c) => c.path));
+            return prev.concat(more.filter((c) => !seen.has(c.path)));
+          });
+          if (typeof r.total === "number") setTotal(r.total);
+        }
+      } finally {
+        setLoadingMore(false);
+      }
+    }, [loadingMore, rawCards.length, total, kind, query, tag, srcFilters]);
     const applySrc = /* @__PURE__ */ __name((next) => {
       setSrcFilters(next);
       load({ srcFilters: next });
@@ -1554,11 +1592,15 @@
                   ] })
                 ] }, card.path);
               }) }),
-              cards.length < total && /* @__PURE__ */ jsx("div", { style: { textAlign: "center", padding: "10px 0 4px" }, children: /* @__PURE__ */ jsxs("span", { style: { fontSize: 11, opacity: 0.6 }, children: [
-                cards.length,
-                " / ",
-                total
-              ] }) })
+              cards.length < total && /* @__PURE__ */ jsxs("div", { className: "mx-more", children: [
+                cards.length < MORE_HINT ? /* @__PURE__ */ jsx("button", { type: "button", className: "mx-btn", onClick: loadMore, disabled: loadingMore, children: loadingMore ? lang === "zh" ? "\u52A0\u8F7D\u4E2D\u2026" : "Loading\u2026" : lang === "zh" ? "\u52A0\u8F7D\u66F4\u591A\uFF08\u8FD8\u6709 " + Math.max(0, total - cards.length) + " \u5F20\uFF09" : "Load more (" + Math.max(0, total - cards.length) + " left)" }) : /* @__PURE__ */ jsx("button", { type: "button", className: "mx-btn ghost", onClick: () => load(), children: lang === "zh" ? "\u56DE\u5230\u7B2C\u4E00\u9875\uFF08" + PAGE_LIMIT + " \u5F20\uFF09" : "Back to first page (" + PAGE_LIMIT + ")" }),
+                /* @__PURE__ */ jsxs("span", { className: "mx-more-n", children: [
+                  cards.length,
+                  " / ",
+                  total
+                ] }),
+                cards.length >= MORE_HINT && /* @__PURE__ */ jsx("span", { className: "mx-more-hint", children: lang === "zh" ? "\u5DF2\u5230\u6D4F\u89C8\u4E0A\u9650\uFF0C\u7EE7\u7EED\u8BF7\u7528\u641C\u7D22 / \u7C7B\u578B / \u6765\u6E90\u7B5B\u9009\uFF08\u8FD9\u6837\u4E0D\u4F1A\u8D8A\u6EDA\u8D8A\u5361\uFF09" : "Browsing cap reached \u2014 narrow with search / type / source filters" })
+              ] })
             ] }) }),
             /* @__PURE__ */ jsx("div", { className: "mx-flowwrap", style: { display: view === "flow" ? "flex" : "none" }, children: visited.has("flow") && /* @__PURE__ */ jsx(FlowView, { cards, t, lang, onOpen: openCard, onPick: openColumnInList }) }),
             /* @__PURE__ */ jsx("div", { className: "mx-graphwrap", style: { display: view === "graph" ? "flex" : "none" }, children: visited.has("graph") && /* @__PURE__ */ jsx(

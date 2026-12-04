@@ -38,6 +38,8 @@ import {
 const API = '/memory-eternal/api'
 /** 极简版单页卡数。150 是实测后的折中：铺满 3×2 屏，DOM 节点比 200 张少约 25%（见 docs/PERF.md）。 */
 const PAGE_LIMIT = 150
+/** 追加加载到这个数量后提示「建议用筛选」——再多滚动体验会下降（卡片已用 content-visibility 兜底）。 */
+const MORE_HINT = 600
 
 const MX_TEXT = {
   zh: {
@@ -292,7 +294,14 @@ const MX_CSS = `
    这样来源属于卡片本身，而不是浮在卡片外面的注脚。 */
 .mx-cardwrap{ display:flex; flex-direction:column; min-width:0; box-sizing:border-box;
   padding:16px 18px; border:1px solid var(--mx-line); border-radius:14px; min-height:190px;
-  background:var(--mx-panel); transition:border-color .13s, box-shadow .13s, transform .13s; }
+  background:var(--mx-panel); transition:border-color .13s, box-shadow .13s, transform .13s;
+  /* 屏外卡片不参与布局与绘制：1 万+ 张库「加载更多」后滚动仍然顺滑的关键
+     （纯 CSS 虚拟化，不需要 JS 算行高）。contain-intrinsic-size 给一个占位高度，避免滚动条跳动。 */
+  content-visibility:auto; contain-intrinsic-size:auto 190px; }
+/* 加载更多：底部按钮 + 计数 + 到量后的筛选提示 */
+.mx-more{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 12px; padding:14px 0 6px; }
+.mx-more-n{ font-size:11px; opacity:.6; font-variant-numeric:tabular-nums; }
+.mx-more-hint{ flex-basis:100%; text-align:center; font-size:11px; color:#fbbf24; opacity:.9; }
 .mx-cardwrap:hover{ border-color:var(--mx-accent); box-shadow:0 10px 30px rgba(0,0,0,.28); }
 .mx-root .mx-cards .mx-cardwrap .mc-cardrow{ padding:0; border:0; border-radius:0; background:transparent;
   min-height:0; box-shadow:none; gap:8px; flex:1; }
@@ -674,6 +683,43 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
       if (seq === seqRef.current) setLoading(false)
     }
   }, [query, kind, tag, srcFilters])
+
+  /**
+   * 「加载更多」：服务端有 offset 分页（/cards?offset=&limit=），补上这一环才能浏览 1 万+ 张库。
+   * 之前只拉一页 150 张就停 —— 超过 150 的卡只能靠搜索/筛选才看得到（这是个功能缺口，不是性能问题）。
+   * DOM 控制：卡片用 content-visibility:auto（见 CSS），屏外卡片不参与布局/绘制；
+   * 加载到 MORE_HINT 以上时给一句「建议用筛选」的提示，但不强制打断。
+   */
+  const [loadingMore, setLoadingMore] = useState(false)
+  const loadMore = useCallback(async () => {
+    if (loadingMore) return
+    if (rawCards.length >= total) return
+    const mySeq = seqRef.current
+    setLoadingMore(true)
+    try {
+      const qs = new URLSearchParams()
+      if (kind && kind !== 'all') qs.set('kind', kind)
+      if (String(query).trim()) qs.set('q', String(query).trim())
+      if (tag) qs.set('tag', tag)
+      const extra = filterToQuery(srcFilters)
+      for (const key of Object.keys(extra)) qs.set(key, extra[key])
+      qs.set('status', 'all')
+      qs.set('limit', String(PAGE_LIMIT))
+      qs.set('offset', String(rawCards.length))
+      const r = await fetch(`${API}/cards?${qs.toString()}`).then((x) => x.json()).catch(() => null)
+      if (mySeq !== seqRef.current) return
+      if (r && r.ok) {
+        const more = Array.isArray(r.cards) ? r.cards : []
+        setRawCards((prev) => {
+          const seen = new Set(prev.map((c) => c.path))
+          return prev.concat(more.filter((c) => !seen.has(c.path)))
+        })
+        if (typeof r.total === 'number') setTotal(r.total)
+      }
+    } finally {
+      setLoadingMore(false)
+    }
+  }, [loadingMore, rawCards.length, total, kind, query, tag, srcFilters])
 
   // 改来源筛选：先重拉（让服务端有机会过滤），再靠本地兜底把结果收干净
   const applySrc = (next) => {
@@ -1112,8 +1158,26 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
                 })}
               </div>
               {cards.length < total && (
-                <div style={{ textAlign: 'center', padding: '10px 0 4px' }}>
-                  <span style={{ fontSize: 11, opacity: 0.6 }}>{cards.length} / {total}</span>
+                <div className="mx-more">
+                  {/* 硬上限：追加到 MORE_HINT（600）张就不再无限追加 —— 实测 750 张时堆 27MB、
+                      追加瞬间有一次 ~75ms 长任务；到量后引导用筛选，避免「越滚越卡」。 */}
+                  {cards.length < MORE_HINT ? (
+                    <button type="button" className="mx-btn" onClick={loadMore} disabled={loadingMore}>
+                      {loadingMore
+                        ? (lang === 'zh' ? '加载中…' : 'Loading…')
+                        : (lang === 'zh' ? '加载更多（还有 ' + Math.max(0, total - cards.length) + ' 张）' : 'Load more (' + Math.max(0, total - cards.length) + ' left)')}
+                    </button>
+                  ) : (
+                    <button type="button" className="mx-btn ghost" onClick={() => load()}>
+                      {lang === 'zh' ? '回到第一页（' + PAGE_LIMIT + ' 张）' : 'Back to first page (' + PAGE_LIMIT + ')'}
+                    </button>
+                  )}
+                  <span className="mx-more-n">{cards.length} / {total}</span>
+                  {cards.length >= MORE_HINT && (
+                    <span className="mx-more-hint">
+                      {lang === 'zh' ? '已到浏览上限，继续请用搜索 / 类型 / 来源筛选（这样不会越滚越卡）' : 'Browsing cap reached — narrow with search / type / source filters'}
+                    </span>
+                  )}
                 </div>
               )}
             </>
