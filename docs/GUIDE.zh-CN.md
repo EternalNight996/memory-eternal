@@ -365,7 +365,16 @@ dsh-memory vault new work --dir D:/vaults/work   # 也可以放到别的路径
 dsh-memory vault ls                  # 列出现有库（卡片数 / 体积 / 路径）
 ```
 
-建好后面板「切换库」会立刻列出它并可热切换（不重启）；想让某些项目**自动**用这个库，就在配置页「多库（按项目隔离）」给该 profile 填 `match.workspace`（最长前缀优先）。跨库召回：`memory_recall` 传 `scope: "all"`（结果会标注来源库）。
+**按项目拆库（带历史）**：只建空库就切过去，agent 在那个目录里召回不到以前的卡，所以要连历史一起搬：
+
+```bash
+# 先演练（不带 --yes 只报数，连目标库都不建）
+dsh-memory vault split mengbot --prefix 02-Projects/mengbot --workspace E:/Desktop/worker/mengbot
+# 确认后执行；--move = 源库这批卡进回收站（30 天可恢复），不加则源库保留一份
+dsh-memory vault split mengbot --prefix 02-Projects/mengbot --workspace E:/Desktop/worker/mengbot --move --yes
+```
+
+`--workspace` 会写一条 profile（`{name, path, match.workspace}`）并请宿主应用，之后在任何 `E:/Desktop/worker/mengbot` 下的会话都会自动用这个库；不在任何规则内的目录仍用默认库。跨库召回：`memory_recall` 传 `scope: "all"`（结果会标注来源库）。
 
 > 说明：`vaultProfiles` / `activeVault` 可在配置页「多库（按项目隔离）」里可视化维护（添加库 / 激活库 / 默认库）。
 

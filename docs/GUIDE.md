@@ -344,7 +344,16 @@ dsh-memory vault new work --dir D:/vaults/work   # or anywhere else
 dsh-memory vault ls                              # list vaults (cards / size / path)
 ```
 
-The panel's "Switch vault" lists it right away and hot-switches without a restart. To let specific projects use it automatically, set `match.workspace` on that profile in "Multi-vault (per project)"; for cross-vault recall pass `scope: "all"` to `memory_recall` (results are labelled with their source vault).
+**Split a project out, history included** — switching to a brand-new empty vault means the agent recalls nothing for that project, so move its cards too:
+
+```bash
+# dry run first (without --yes it only reports; it does not even create the target)
+dsh-memory vault split mengbot --prefix 02-Projects/mengbot --workspace E:/Desktop/worker/mengbot
+# then apply; --move moves the source cards to the recycle bin (restorable for 30 days)
+dsh-memory vault split mengbot --prefix 02-Projects/mengbot --workspace E:/Desktop/worker/mengbot --move --yes
+```
+
+`--workspace` registers a profile (`{name, path, match.workspace}`) and asks the host to apply it, so every session under that directory uses that vault; directories outside any rule keep using the default vault. For cross-vault recall pass `scope: "all"` to `memory_recall` (results are labelled with their source vault).
 
 > Note: `vaultProfiles` / `activeVault` can be maintained in the "Multi-vault (per project)" panel (add / activate / default vault).
 

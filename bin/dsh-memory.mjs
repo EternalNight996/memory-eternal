@@ -771,7 +771,174 @@ MCP 侧只提供只读的 memory_audit_list —— 批准/驳回必须由人显�
         }
         return
       }
+      if (sub === 'split') {
+        // 按项目拆库：把「源库里路径命中前缀的**已审核卡**」搬进新库，并可一键登记成
+        // 「这个项目目录用这个库」。为什么需要：按 workspace 自动路由的前提是**项目库里有历史卡** ——
+        // 只建一个空库切过去，agent 在那个目录里就召回不到以前的任何东西。
+        const name = String(argv[2] || '').trim().toLowerCase()
+        const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/
+        if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(name) || RESERVED.test(name)) {
+          console.error('✗ 库名只能用 a-z 0-9 _ -（1-32 位，不能以符号开头，不能是 con/prn 等保留名）')
+          process.exitCode = 1
+          return
+        }
+        const prefixes = []
+        for (let i = 0; i < argv.length; i++) if (argv[i] === '--prefix' && argv[i + 1]) prefixes.push(String(argv[i + 1]).replace(/\\/g, '/').replace(/^\/+/, ''))
+        if (!prefixes.length) {
+          console.error('✗ 需要 --prefix（卡片在库里的路径前缀，例如 --prefix 02-Projects/mengbot；可重复多次）')
+          process.exitCode = 1
+          return
+        }
+        const dryRun = !has('--yes')
+        const move = has('--move')
+        const { defaultVaultDir } = await import('../lib/capture-run.js')
+        const fromRoot = path.resolve(argOf('--from') || defaultVaultDir())
+        const toRoot = path.resolve(argOf('--dir') || path.join(home, 'memory-vault-' + name))
+        const { getDb, dbFileIn } = await import('../lib/db.js')
+        if (!fs.existsSync(path.join(fromRoot, dbFileIn(fromRoot)))) {
+          console.error('✗ 源库不存在：' + fromRoot)
+          process.exitCode = 1
+          return
+        }
+        if (fromRoot === toRoot) {
+          console.error('✗ 源与目标不能是同一个库')
+          process.exitCode = 1
+          return
+        }
+        const { ensureVault, deleteCard } = await import('../lib/vault.js')
+        // 演练（不带 --yes）**连目标库都不建**：只报数，别留下半成品目录
+        const targetExisted = fs.existsSync(path.join(toRoot, dbFileIn(toRoot)))
+        if (!dryRun) await ensureVault(toRoot)          // 目标不存在就先建好 schema
+        const src = getDb(fromRoot)
+        const dst = (!dryRun || targetExisted) ? getDb(toRoot) : null
+        const where = prefixes.map(() => 'path LIKE ?').join(' OR ')
+        const rows = src.prepare(`SELECT path, kind, title, tags, body, summary, status, source, submitted_by, severity,
+            created_at, content_hash, card_key, uid, field_hlc, origin_device, vv
+          FROM cards WHERE ${where}`).all(...prefixes.map((p) => p + '%'))
+        const byHash = new Map()
+        const byUid = new Map()
+        if (dst) {
+          for (const r of dst.prepare('SELECT id, uid, content_hash FROM cards').all()) {
+            if (r.content_hash) byHash.set(r.content_hash, r.id)
+            if (r.uid) byUid.set(r.uid, r.id)
+          }
+        }
+        // 演练时不建 dst 连接：插入语句只在真跑时准备
+        const ins = dst ? dst.prepare(`INSERT INTO cards (path, kind, title, tags, body, summary, status, source, submitted_by,
+            severity, created_at, updated_at, content_hash, card_key, uid, field_hlc, origin_device, vv)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?)`) : null
+        let copied = 0
+        let skipped = 0
+        const moved = []
+        if (!dryRun) {
+          dst.exec('BEGIN')
+          try {
+            for (const r of rows) {
+              const h = r.content_hash || ''
+              if ((h && byHash.has(h)) || (r.uid && byUid.has(r.uid))) { skipped++; continue }
+              let rel = r.path
+              try {
+                ins.run(rel, r.kind || 'knowledge', r.title || '', r.tags || '[]', r.body || '', r.summary || '', r.status || 'approved',
+                  r.source || '', r.submitted_by || '', r.severity || 'info', r.created_at || new Date().toISOString(), h,
+                  r.card_key || null, r.uid || null, r.field_hlc || '{}', r.origin_device || '', r.vv || '{}')
+              } catch {
+                // 路径在目标库已存在（同名不同内容）：加后缀再试一次，别让整批中断
+                rel = rel.replace(/\.md$/i, '') + '-' + Date.now().toString(36) + '.md'
+                ins.run(rel, r.kind || 'knowledge', r.title || '', r.tags || '[]', r.body || '', r.summary || '', r.status || 'approved',
+                  r.source || '', r.submitted_by || '', r.severity || 'info', r.created_at || new Date().toISOString(), h,
+                  r.card_key || null, r.uid || null, r.field_hlc || '{}', r.origin_device || '', r.vv || '{}')
+              }
+              copied++
+              moved.push(r.path)
+              if (h) byHash.set(h, true)
+              if (r.uid) byUid.set(r.uid, true)
+            }
+            dst.exec('COMMIT')
+          } catch (e) {
+            try { dst.exec('ROLLBACK') } catch { /* 已回滚 */ }
+            console.error('✗ 写入目标库失败（已回滚，源库未动）：' + String((e && e.message) || e))
+            process.exitCode = 1
+            return
+          }
+        }
+
+        // --move：迁移后把源库这批卡软删进**回收站**（30 天内可恢复，不是永久删除）
+        let softDeleted = 0
+        let wouldCopy = 0
+        if (dryRun) {
+          // 演练：只算「会搬几张 / 几张因重复跳过」，不写任何东西
+          for (const r of rows) {
+            const h = r.content_hash || ''
+            if ((h && byHash.has(h)) || (r.uid && byUid.has(r.uid))) skipped++
+            else wouldCopy++
+          }
+        }
+
+        const failedDel = []
+        if (move && !dryRun) {
+          for (const p of moved) {
+            try { await deleteCard(fromRoot, p); softDeleted++ } catch (e) { if (failedDel.length < 5) failedDel.push(String((e && e.message) || e).slice(0, 80)) }
+          }
+        }
+
+        const out = {
+          ok: true,
+          name, from: fromRoot, to: toRoot, prefixes,
+          matched: rows.length, copied, skipped, dryRun, wouldCopy,
+          moved: move ? softDeleted : 0, moveFailed: failedDel,
+        }
+
+        // --workspace：登记 profile（按项目目录自动选库）
+        const wsArg = argOf('--workspace')
+        let profile = null
+        if (wsArg && !dryRun) {
+          try {
+            const { configFilePath } = await import('../lib/capture-run.js')
+            const { writeFileAtomicSync, writePendingConfig, triggerHostDrain } = await import('../lib/config-sync.js')
+            const { readHostMarker, isProcessAlive } = await import('../lib/host-heartbeat.js')
+            const cfgFile = configFilePath(process.env)
+            let cfg = {}
+            try { cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8')) } catch { cfg = {} }
+            const list = (Array.isArray(cfg.vaultProfiles) ? cfg.vaultProfiles : []).filter((p) => p && p.name !== name)
+            const entry = { name, path: toRoot, match: { workspace: path.resolve(wsArg) } }
+            list.push(entry)
+            cfg.vaultProfiles = list
+            writeFileAtomicSync(cfgFile, JSON.stringify(cfg, null, 2))
+            profile = entry
+            // 宿主 settings 是另一份真源：写 pending 请它在**请求上下文**里应用（否则要等重启）
+            const marker = readHostMarker(process.env)
+            writePendingConfig({ vaultProfiles: list })
+            if (marker && marker.port && marker.token && isProcessAlive(marker.pid)) {
+              const r = await triggerHostDrain({ port: marker.port, token: marker.token, timeoutMs: 8000 })
+              out.hostApplied = r.ok
+              if (!r.ok) out.hostError = r.error || ('HTTP ' + r.status)
+            } else {
+              out.hostApplied = false
+              out.hostError = '没有活着的宿主（已写共享配置，宿主下次启动会读到）'
+            }
+          } catch (e) {
+            out.profileError = String((e && e.message) || e)
+          }
+        }
+        out.profile = profile
+
+        if (has('--json')) { console.log(JSON.stringify(out, null, 2)); return }
+        console.log((dryRun ? '（演练：未改任何数据，加 --yes 执行）' : '') + '源库：' + fromRoot)
+        console.log('目标库：' + toRoot)
+        console.log('命中前缀：' + prefixes.join(', '))
+        console.log('  命中 ' + rows.length + ' 张 → ' + (dryRun ? '将复制 ' + wouldCopy : '复制 ' + copied) + ' / 跳过重复 ' + skipped)
+        if (move) console.log('  源库已软删（进回收站，30 天可恢复）：' + softDeleted + (failedDel.length ? '（失败 ' + failedDel.length + '：' + failedDel.join('; ') + '）' : ''))
+        if (!move) console.log('  （未加 --move：源库这批卡仍保留，等于复制一份）')
+        if (profile) {
+          console.log('已登记 profile：' + profile.name + ' ← ' + profile.match.workspace)
+          console.log(out.hostApplied ? '  ✓ 宿主已应用（面板「多库」可见，按目录自动选库生效）' : '  ⚠ 宿主未应用：' + (out.hostError || '') + '（重启 DSH 后由面板保存一次即可）')
+        } else if (!wsArg) {
+          console.log('  提示：加 --workspace <项目目录> 可登记「这个目录用这个库」；或到面板「多库（按项目隔离）」手动加一行。')
+        }
+        return
+      }
       console.error('用法：dsh-memory vault new <name> [--dir DIR] [--set-active]   |   dsh-memory vault ls [--json]')
+      console.error('      dsh-memory vault split <name> --prefix <卡片路径前缀> [--prefix ...] [--workspace DIR] [--move] [--yes]')
       process.exitCode = 1
       return
     }
@@ -843,6 +1010,9 @@ MCP 侧只提供只读的 memory_audit_list —— 批准/驳回必须由人显�
   dsh-memory ledger [--days N] [--json]      记忆账本：召回注入 / 蒸馏调用 / 有用率
   dsh-memory vault new <name> [--dir DIR] [--set-active]   新建本机库（建目录 + 初始化 schema；面板可直接热切）
   dsh-memory vault ls [--json]               列出本机 memory-vault* 库（卡片数 / 体积 / 路径）
+  dsh-memory vault split <name> --prefix <路径前缀> [--workspace DIR] [--move] [--yes]
+                                             按项目拆库：把前缀命中的历史卡搬进新库（默认演练；
+                                             --workspace 登记「该目录自动用这个库」；--move 源库软删可恢复）
   dsh-memory audit list [--status pending] [--kind K] [--json]  列出待审/驳回卡片
   dsh-memory audit approve <path...> | reject <path...> [--reason "原因"]  人工批量审批
 
