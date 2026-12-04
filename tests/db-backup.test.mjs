@@ -247,3 +247,26 @@ test('ensureHealthy：backupAutoRestore=false 时什么都不做（action=disabl
     v.cleanup()
   }
 })
+
+// 2026-12-04 事故：面板「导入还原」失败时会把上传内容留在 backups/import-*.db（整库体积），
+// 而保留策略只认 memory-eternal-*.db —— 4 次失败永久占掉 749MB。这里守住孤儿清理。
+test('备份时清理超过 24h 的孤儿导入介质，正在用的（新鲜）不删', async () => {
+  const v = await makeVault(1)
+  try {
+    const dir = path.join(v.root, 'backups')
+    fs.mkdirSync(dir, { recursive: true })
+    const oldFile = path.join(dir, 'import-2026-01-01T00-00-00-000Z.db')
+    const freshFile = path.join(dir, 'import-2026-12-04T00-00-00-000Z.db')
+    fs.writeFileSync(oldFile, 'x')
+    fs.writeFileSync(freshFile, 'x')
+    const old = new Date(Date.now() - 48 * 3600 * 1000)
+    fs.utimesSync(oldFile, old, old)
+
+    const r = await backupDb(v.root)
+    assert.equal(r.ok, true, r.error)
+    assert.equal(r.prunedOrphanImport, 1, '孤儿导入介质必须被清掉（本次 1 份）')
+    assert.equal(fs.existsSync(oldFile), false, '超过 24h 的导入介质不该继续占着整库体积')
+    assert.equal(fs.existsSync(freshFile), true, '刚写入的导入介质可能正在被还原流程使用，不能删')
+    assert.equal(backupsIn(v.root).length, 1, '正常备份不受影响')
+  } finally { v.cleanup() }
+})

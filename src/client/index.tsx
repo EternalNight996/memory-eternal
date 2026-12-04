@@ -16176,9 +16176,20 @@ function BackupCard({ t, notify }) {
       }).then((x) => x.json()).catch(() => null)
       if (r && r.ok) {
         notify(t('backupImportDone').replace('{cards}', String((r.imported && r.imported.cards) || 0)))
-        await load()
-        setTimeout(() => { try { location.reload() } catch { /* 忽略 */ } }, 1200)
-      } else notify(t('backupImportFail') + '：' + ((r && r.error) || '未知错误'), false)
+        // 还原期间为了放掉库句柄，服务端会先把常驻实例停掉、还原后再拉回来
+        // （Windows 上只要还有一个进程开着 .db/-wal，整文件改名就必 EBUSY）。
+        // 所以**不能**固定 1.2s 后 reload —— 那一下很可能正撞在重启窗口里，刷新出来是空白/拒绝连接。
+        // 改成先探活再刷新：/health 通了才 reload，最多等 ~30s。
+        const reloadWhenUp = async (left) => {
+          try {
+            const h = await fetch(API + '/health', { cache: 'no-store' })
+            if (h.ok) { location.reload(); return }
+          } catch { /* 还没起来，继续等 */ }
+          if (left <= 0) { try { location.reload() } catch { /* 忽略 */ } return }
+          setTimeout(() => { reloadWhenUp(left - 1) }, 800)
+        }
+        setTimeout(() => { reloadWhenUp(36) }, 600)
+      } else notify(t('backupImportFail') + '：' + ((r && (r.hint || r.error)) || '未知错误'), false)
     } catch (err) {
       notify(t('backupImportFail') + '：' + String((err && err.message) || err), false)
     } finally { setBusy('') }

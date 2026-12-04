@@ -36,7 +36,8 @@ test('任何一步改名失败都要回滚已改的（最坏情况 = 什么都�
 
 test('留证改名走 renameWithRetry（Windows 句柄释放有延迟）', () => {
   const body = restoreBody()
-  assert.match(body, /renameWithRetry\(f, to\)/, '留证要走 renameWithRetry')
+  // 退避窗口可配（导入路径在放掉别的进程后要等更久），所以只要求「走 renameWithRetry」
+  assert.match(body, /renameWithRetry\(f, to[,)]/, '留证要走 renameWithRetry')
   assert.doesNotMatch(body, /^\s*renameSync\(f, to\)/m, '不要在留证里裸调 renameSync')
 })
 
@@ -44,8 +45,10 @@ test('导入接口走统一的还原路径（不自己写替换逻辑）', () =>
   const api = fs.readFileSync('lib/api.js', 'utf8')
   const i = api.indexOf("case '/backup/import'")
   assert.ok(i > 0, '要有 /backup/import 路由')
-  const block = api.slice(i, i + 5000)
-  assert.match(block, /restoreFromBackup\(vaultRoot, \{ from: importFile, force: true \}\)/, '必须复用 restoreFromBackup')
+  const block = api.slice(i, i + 8000)
+  // 调用里现在还会传 lockRetries/lockDelayMs（放掉别的进程后要给对方退出时间），
+  // 但**必须**仍然复用 restoreFromBackup，不许在路由里另写一套替换逻辑。
+  assert.match(block, /restoreFromBackup\(vaultRoot, \{\s*from: importFile/, '必须复用 restoreFromBackup')
   assert.match(block, /quick_check/, '导入前要做 quick_check')
   assert.match(block, /SQLite format 3/, '导入前要校验文件头')
   assert.match(block, /cards 表/, '导入前要确认有 cards 表')

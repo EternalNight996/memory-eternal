@@ -79,3 +79,20 @@ test('nextBackupAt 落在窗口里（不是「上次 + 24h」这种白天时刻�
   assert.equal(n.getHours(), 3, '下次备份必须落在窗口小时上')
   assert.equal(n.getMinutes(), 0)
 })
+
+// 2026-12-04 事故：机器半夜关机 → 03:00 窗口永远赶不上 → 一旦成功备份过一份就**再也不会备份**
+// （实测本机 10-24 之后 41 天空档，用户每天在写卡）。逾期 ≥ 2 个周期必须窗口外补跑。
+test('逾期 ≥ 2 个周期 → 窗口外也补跑（关机不再造成永久空档）', () => {
+  const cfg = { backupEnabled: true }
+  const r = backupDue(cfg, at(15, 0), at(3, 10) - 3 * DAY)
+  assert.equal(r.due, true, '3 天没备份，15:00 也必须补一份')
+  assert.equal(r.reason, 'overdue-catchup')
+  assert.equal(r.inWindow, false, '理由必须说清「不在窗口内但仍补跑」，别让人误以为窗口被改了')
+  // 只欠 1 天（36h < 2×24h）→ 仍然等窗口，白天不跟用户抢磁盘
+  const y = backupDue(cfg, at(15, 0), at(3, 10) - 1 * DAY)
+  assert.equal(y.due, false)
+  assert.equal(y.reason, 'outside-window')
+  // 面板「下次备份」也要立刻到期，不能显示成明天凌晨
+  const now = at(15, 20)
+  assert.equal(nextBackupAt({ lastAt: at(3, 10) - 3 * DAY }, now), now)
+})

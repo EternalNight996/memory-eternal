@@ -17628,7 +17628,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.58.0" : "";
+  var CLIENT_VERSION = true ? "0.58.1" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react3.useState)("");
     const runCmd = "dsh-memory tui";
@@ -17909,7 +17909,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-04T13:46:53+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-04T20:51:56+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react3.useState)(0);
@@ -27127,14 +27127,30 @@ ${t("quoteHint")}`,
         }).then((x) => x.json()).catch(() => null);
         if (r && r.ok) {
           notify(t("backupImportDone").replace("{cards}", String(r.imported && r.imported.cards || 0)));
-          await load();
-          setTimeout(() => {
+          const reloadWhenUp = /* @__PURE__ */ __name(async (left) => {
             try {
-              location.reload();
+              const h = await fetch(API + "/health", { cache: "no-store" });
+              if (h.ok) {
+                location.reload();
+                return;
+              }
             } catch {
             }
-          }, 1200);
-        } else notify(t("backupImportFail") + "\uFF1A" + (r && r.error || "\u672A\u77E5\u9519\u8BEF"), false);
+            if (left <= 0) {
+              try {
+                location.reload();
+              } catch {
+              }
+              return;
+            }
+            setTimeout(() => {
+              reloadWhenUp(left - 1);
+            }, 800);
+          }, "reloadWhenUp");
+          setTimeout(() => {
+            reloadWhenUp(36);
+          }, 600);
+        } else notify(t("backupImportFail") + "\uFF1A" + (r && (r.hint || r.error) || "\u672A\u77E5\u9519\u8BEF"), false);
       } catch (err2) {
         notify(t("backupImportFail") + "\uFF1A" + String(err2 && err2.message || err2), false);
       } finally {

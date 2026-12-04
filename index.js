@@ -252,6 +252,13 @@ export function backupDue(cfg = {}, now = Date.now(), lastAt = 0) {
     // 从来没有成功备份过：窗口内立刻备；窗口外也补一次（新装用户不该等到明天凌晨才有第一份）
     return { due: true, reason: inWindow ? 'never-backed-up' : 'never-backed-up-catchup', ...info }
   }
+  // 欠账补跑：窗口只在每天 03:00 那一小时，而机器半夜常常关机/睡眠 ——
+  // 一旦成功备份过一份，「窗口外不备」就等于**永远不再备份**。
+  // 实测本机 2026-10-24 之后 41 天空档（用户每天在写卡，却没有一份新备份）。
+  // 逾期超过 2 个周期就不再等窗口：一份过期 40 天的备份 ≈ 没有备份，
+  // 备份的时效性远比「避开白天那点 IO 抖动」重要。
+  const overdueMs = hours * 3600000 * 2
+  if (now - last > overdueMs) return { due: true, reason: 'overdue-catchup', ...info }
   // 口径：**每天在窗口内备一次**（不是「距上次满 24 小时」）。
   // 用户要的是「03:00–04:00 之间备份一次即可」—— 昨天 10:57 备过，今天 03:05 也该备一份，
   // 不能因为只隔了 16 小时就跳过一天。
@@ -1930,6 +1937,40 @@ export function apply(ctx, config) {
       getActiveSession: () => activeSession,
       // 矛盾扫描（#36）在宿主侧跑模型：这里给它 llm 句柄，独立 web 进程拿不到就会如实报错
       getLlm: () => ctx.get('llm'),
+      // 导入还原的前置动作：**让本机别的进程放掉库句柄**。
+      // 宿主这一侧持有的是常驻实例（7999 上的 web.js）——它和宿主同时开着同一个库，
+      // 导入时把库文件改名留证必撞 EBUSY。停掉它，还原结束由 afterDbRestore 再拉起来。
+      releaseDbHolders: async () => {
+        try {
+          const { stopWatchdogs } = await import('./lib/watchdog.js')
+          const cfg = settings.get() ?? {}
+          const port = Number(cfg.webPort) || 7999
+          const r = await stopWatchdogs({ port, checkPort: true, forcePortOccupant: true })
+          return {
+            stopped: (r.stopped || []).length,
+            webStopped: (r.webStopped || []).length,
+            failed: (r.failed || []).length,
+          }
+        } catch (e) {
+          return { stopped: 0, webStopped: 0, failed: 0, error: String((e && e.message) || e) }
+        }
+      },
+      // 还原结束后把常驻实例拉回来（只有 releaseDbHolders 真停过才需要；没停就是空操作）。
+      // 为什么不用 ensureWeb：它定义在下面 ctx.effect 的回调里（另一个作用域），这里拿不到。
+      // restartResident 与「dsh-memory restart」是同一份实现：spawn 一个 detached 的
+      // `watchdog.js --replace` 助手接管端口，并自检「端口上真正服务的版本 == 本机版本」。
+      afterDbRestore: async () => {
+        try {
+          const { restartResident } = await import('./lib/watchdog.js')
+          const cfg = settings.get() ?? {}
+          await restartResident({
+            port: Number(cfg.webPort) || 7999,
+            vaultRoot: vaultDir(),
+            interval: 5000,
+            maxRestart: 10,
+          })
+        } catch { /* 起不来不改变导入结果（用户可 dsh-memory restart 手动拉起） */ }
+      },
       // 技能卡同步：宿主进程能直接访问 ctx.skills（真正安装/可用的技能），独立 web 会走文件兜底
       syncSkills: (opts) => syncSkillsNow(opts),
       // 版本对齐检查用：当前 schema 的键（用来发现共享配置里的旧键残留）
@@ -2021,6 +2062,28 @@ export function apply(ctx, config) {
             if (drained.applied.length) hub.broadcast('config', { at: Date.now(), source: 'drain-request', applied: drained.applied })
             // 失败也回 200：调用方要读到具体原因，而不是一个没有 body 的 500
             return json(res, 200, { ok: !drained.error, ...drained })
+          }
+          if (pathname === API_PREFIX + '/db-release') {
+            // 导入还原的前置握手：**让宿主把自己的 SQLite 连接放掉**。
+            // 为什么需要跨进程：面板挂在常驻实例（7999）上，导入时它只关得掉自己那份；
+            // Windows 上只要还有一个进程开着 memory-eternal.db / -wal / -shm，
+            // 「现场留证」的整文件改名就必然 EBUSY → 导入 100% 失败（实测 4 次全挂这里）。
+            // 鉴权与 /drain-pending 用同一道闸门（只接受本机来源 + 心跳里的一次性令牌）。
+            const { drainRequestError } = await import('./lib/config-sync.js')
+            const deny = drainRequestError(
+              { method: req.method, headers: req.headers, remoteAddress: req.socket && req.socket.remoteAddress },
+              hostDrainToken,
+            )
+            if (deny) return json(res, deny === '需 POST' ? 405 : 403, { ok: false, error: deny })
+            let closed = 0
+            try {
+              const { closeAllDb } = await import('./lib/db.js')
+              closeAllDb()                       // 连接是按需重开的，放掉不会让后续请求失效
+              closed = 1
+            } catch (e) {
+              return json(res, 500, { ok: false, error: String((e && e.message) || e) })
+            }
+            return json(res, 200, { ok: true, closed, pid: process.pid })
           }
           if (pathname === API_PREFIX + '/config') {
             const method = req.method || 'GET'

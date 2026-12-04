@@ -106,3 +106,54 @@ test('源码守卫：宿主注册 drain 路由并把端口/令牌写进心跳；
   assert.match(hb, /port: Number\(data\.port\) \|\| 0/, '心跳读侧要带出端口')
   assert.match(hb, /token: String\(data\.token \|\| ''\)/, '心跳读侧要带出令牌')
 })
+
+// ── 导入还原的跨进程「放开库句柄」握手（2026-12-04 事故）─────────────────────
+// Windows 上只要还有一个进程开着 memory-eternal.db / -wal / -shm，还原的整文件改名就必 EBUSY。
+// 面板挂在常驻实例上时，宿主那份连接必须由这个握手放开。
+test('端到端：独立端请求宿主放开库句柄 → 宿主侧鉴权后执行并回 ok', async () => {
+  const calls = []
+  const server = http.createServer((req, res) => {
+    const deny = drainRequestError({ method: req.method, headers: req.headers, remoteAddress: req.socket.remoteAddress }, 'tok-2')
+    calls.push({ url: req.url, deny })
+    if (deny) {
+      res.writeHead(deny === '需 POST' ? 405 : 403, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: false, error: deny }))
+      return
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, closed: 1, pid: 4242 }))
+  })
+  const port = await listen(server)
+  try {
+    const { triggerHostDbRelease } = await import('../lib/config-sync.js')
+    const out = await triggerHostDbRelease({ port, token: 'tok-2' })
+    assert.equal(out.ok, true, '握手应当成功：' + JSON.stringify(out))
+    assert.equal(out.body.closed, 1)
+    assert.equal(calls[0].url, '/memory-eternal/api/db-release', '必须打宿主那条专用路由')
+    assert.equal(calls[0].deny, '', '令牌/来源校验要过')
+
+    const bad = await triggerHostDbRelease({ port, token: 'wrong' })
+    assert.equal(bad.ok, false, '令牌不对必须拒（否则任意本机页面都能让宿主放连接）')
+    assert.equal(bad.status, 403)
+  } finally { server.close() }
+})
+
+test('源码守卫：导入还原必须先放掉别的进程的库句柄，失败要给结构化错误，介质成功失败都清', () => {
+  const index = read('index.js')
+  assert.match(index, /API_PREFIX \+ '\/db-release'/, '宿主必须有 /db-release 路由')
+  assert.match(index, /closeAllDb\(\)\s+\/\/ 连接是按需重开的/, '宿主放开连接后靠按需重开恢复，不能留下「没有库」状态')
+  assert.match(index, /releaseDbHolders: async/, '宿主要把「停掉常驻实例」的能力注入给 API 层')
+  assert.match(index, /afterDbRestore: async/, '还原结束后要把常驻实例拉回来')
+
+  const api = read('lib/api.js')
+  assert.match(api, /async function releaseDbForRestore/, 'API 层要有跨进程释放实现')
+  assert.match(api, /released = await releaseDbForRestore\(deps\)/, '导入路径必须先调用它')
+  assert.match(api, /lockRetries: 40/, '停掉对方后要给它退出时间（更长的退避窗口）')
+  assert.match(api, /code: locked \? 'db_locked' : 'restore_failed'/, 'EBUSY 要给结构化错误码，前端才能提示怎么办')
+  // 介质清理必须在 finally（成功/失败都删），旧实现只在成功时删 → 4 次失败积了 749MB
+  const importCase = api.slice(api.indexOf("case '/backup/import'"), api.indexOf("case '/backup/status'"))
+  const finallyBlock = importCase.slice(importCase.indexOf('} finally {'))
+  assert.match(finallyBlock, /if \(importFile\)[\s\S]*rmSync\(f, \{ force: true \}\)/, '导入介质必须在 finally 里删除')
+  assert.match(finallyBlock, /importFile \+ '-wal'/, 'SQLite 边车文件（-wal/-shm）也要删，否则永久留在 backups/ 里')
+  assert.match(api, /deps\.afterDbRestore/, '还原结束后要调用恢复钩子')
+})

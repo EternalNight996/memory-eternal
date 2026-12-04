@@ -2,7 +2,7 @@
   var __defProp = Object.defineProperty;
   var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
-  // me-flat:F:/MengBotJob/memory-eternal/src/web/react-global.js
+  // me-flat:E:/Desktop/worker/memory-eternal/src/web/react-global.js
   var R = typeof window !== "undefined" && window.__ME_React || {};
   var Fragment = R.Fragment;
   var useCallback = /* @__PURE__ */ __name((...a) => R.useCallback(...a), "useCallback");
@@ -11,7 +11,7 @@
   var useRef = /* @__PURE__ */ __name((...a) => R.useRef(...a), "useRef");
   var useState = /* @__PURE__ */ __name((...a) => R.useState(...a), "useState");
 
-  // me-flat:F:/MengBotJob/memory-eternal/src/web/jsx-runtime-global.js
+  // me-flat:E:/Desktop/worker/memory-eternal/src/web/jsx-runtime-global.js
   var R2 = typeof window !== "undefined" && window.__ME_React || {};
   var Fragment2 = R2.Fragment;
   var el = /* @__PURE__ */ __name((type, props, key) => R2.createElement(type, key === void 0 ? props : { ...props, key }), "el");

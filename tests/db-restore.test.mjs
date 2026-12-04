@@ -90,3 +90,37 @@ test('恢复后「打开即体检」的结论会更新（不是旧缓存）', as
     assert.equal(health.corrupt, false)
   } finally { v.cleanup() }
 })
+
+// 2026-12-04 事故：恢复完整库后召回静默变差 —— 备份里的 cards_fts 只有 8350 行，
+// 而卡片有 12313（写路径只做增量索引，ensureIndex 在生产代码里没有调用点）。
+// 还原成功后必须自动对账一次，并把结果回报给调用方。
+test('从备份重建后自动补齐 FTS 索引（导入还原不再静默少搜）', async () => {
+  const v = await makeVaultWithBackup()
+  try {
+    // 把索引清空，模拟「备份里的索引不全」
+    const db = getDb(v.root)
+    db.exec('DELETE FROM cards_fts')
+    db.exec('DELETE FROM _fts_rows')
+    assert.equal(db.prepare('SELECT count(*) AS n FROM cards_fts').get().n, 0)
+    closeDb(v.root)
+
+    const out = await restoreFromBackup(v.root, { from: 'latest', force: true })
+    assert.equal(out.ok, true, out.error)
+    assert.ok(out.fts && out.fts.ok === true, '还原结果必须带上索引对账结果：' + JSON.stringify(out.fts))
+    assert.equal(out.fts.indexed, out.cards, '索引行数必须追平卡片数')
+    const after = getDb(v.root)
+    assert.equal(after.prepare('SELECT count(*) AS n FROM cards_fts').get().n, out.cards, '索引真的补上了（不只是回报 ok）')
+  } finally { v.cleanup() }
+})
+
+// 还原的退避窗口要可调：导入路径会先把别的进程停掉，对方退出需要时间。
+test('lockRetries / lockDelayMs 可调（默认 15×200ms，导入路径传 40×250ms）', async () => {
+  const v = await makeVaultWithBackup()
+  try {
+    closeDb(v.root)
+    fs.writeFileSync(path.join(v.root, 'memory-eternal.db'), 'broken')
+    const out = await restoreFromBackup(v.root, { from: 'latest', lockRetries: 3, lockDelayMs: 10 })
+    assert.equal(out.ok, true, out.error)
+    assert.equal(out.cards, 2)
+  } finally { v.cleanup() }
+})
