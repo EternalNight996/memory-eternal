@@ -332,11 +332,21 @@ Two extra fields in `memory-eternal-config.json`:
 }
 ```
 
-Resolution order: `MEMORY_VAULT_DIR` env → the `path` of the `vaultProfiles` entry whose `name` matches `activeVault` → `vaultDir` → default `~/.dsh/memory-vault`.
+Resolution order: `MEMORY_VAULT_DIR` env → the `path` of the `vaultProfiles` entry whose `name` matches `activeVault` → `vaultProfiles[].match.workspace` matching the session workspace → `vaultDir` → default `~/.dsh/memory-vault`.
 
 **Since v0.9.8 the CLI / MCP / hooks / standalone web / sweep share the host's exact order** — previously only the host honoured `activeVault`, so switching vaults left the terminal and hooks writing to the default vault and split your memory in two.
 
-> Note: `vaultProfiles` / `activeVault` can be maintained in the "Multi-vault (per project)" panel (add / activate / default vault); per-workspace auto-selection is not implemented yet.
+**Create a local vault** (local mode intentionally has no create API — a vault is just a directory under `$DSH_HOME`):
+
+```bash
+dsh-memory vault new work                        # creates ~/.dsh/memory-vault-work with schema
+dsh-memory vault new work --dir D:/vaults/work   # or anywhere else
+dsh-memory vault ls                              # list vaults (cards / size / path)
+```
+
+The panel's "Switch vault" lists it right away and hot-switches without a restart. To let specific projects use it automatically, set `match.workspace` on that profile in "Multi-vault (per project)"; for cross-vault recall pass `scope: "all"` to `memory_recall` (results are labelled with their source vault).
+
+> Note: `vaultProfiles` / `activeVault` can be maintained in the "Multi-vault (per project)" panel (add / activate / default vault).
 
 ### ② Save money (important, optional)
 

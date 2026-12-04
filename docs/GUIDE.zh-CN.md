@@ -353,11 +353,21 @@ dsh-memory audit reject <卡片路径...> --reason "..." # 人工批量驳回
 }
 ```
 
-解析顺序：`MEMORY_VAULT_DIR` 环境变量 → `activeVault` 命中 `vaultProfiles[].name` 的 `path` → `vaultDir` → 默认 `~/.dsh/memory-vault`。
+解析顺序：`MEMORY_VAULT_DIR` 环境变量 → `activeVault` 命中 `vaultProfiles[].name` 的 `path` → `vaultProfiles[].match.workspace` 命中当前会话工作区 → `vaultDir` → 默认 `~/.dsh/memory-vault`。
 
 **v0.9.8 起，CLI / MCP / hooks / 独立 web / sweep 与 DSH 宿主共用同一套顺序**：以前只有宿主认 `activeVault`，切库后终端与 hooks 仍往默认库写，记忆会被劈成两份。
 
-> 说明：`vaultProfiles` / `activeVault` 可在配置页「多库（按项目隔离）」里可视化维护（添加库 / 激活库 / 默认库）；按 workspace 自动选库仍待做。
+**新建一个本机库**（本地不开放 API 建库：库就是你 `$DSH_HOME` 下的目录）：
+
+```bash
+dsh-memory vault new work            # 建 ~/.dsh/memory-vault-work 并初始化 schema
+dsh-memory vault new work --dir D:/vaults/work   # 也可以放到别的路径
+dsh-memory vault ls                  # 列出现有库（卡片数 / 体积 / 路径）
+```
+
+建好后面板「切换库」会立刻列出它并可热切换（不重启）；想让某些项目**自动**用这个库，就在配置页「多库（按项目隔离）」给该 profile 填 `match.workspace`（最长前缀优先）。跨库召回：`memory_recall` 传 `scope: "all"`（结果会标注来源库）。
+
+> 说明：`vaultProfiles` / `activeVault` 可在配置页「多库（按项目隔离）」里可视化维护（添加库 / 激活库 / 默认库）。
 
 ### ② 省钱（重要，可选）
 

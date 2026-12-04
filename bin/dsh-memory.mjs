@@ -706,6 +706,75 @@ MCP 侧只提供只读的 memory_audit_list —— 批准/驳回必须由人显�
       }
       return
     }
+    case 'vault': {
+      // 多库（#10）的本机建库原语。
+      //
+      // 为什么需要它：本地模式**故意不开放** `POST /vaults/create` —— 本地库就是用户放在
+      // $DSH_HOME 下的目录，API 不该代你造目录（云端才由租户配额管）。但「新建一个库」
+      // 恰恰是多库使用的第一步，而手工做要两步（建目录 + 让 ensureVault 建 schema），
+      // 且面板里切到一个**空目录**会被正确拒绝（缺 memory-eternal.db）。
+      // 这里把两步合成一条命令：建目录 + 初始化 schema（含保留名/合法性校验）。
+      const sub = String(argv[1] || '').trim()
+      const os = await import('node:os')
+      const fs = await import('node:fs')
+      const home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
+      if (sub === 'new') {
+        const name = String(argv[2] || '').trim().toLowerCase()
+        // Windows 保留名 + 只允许安全字符：库名会变成目录名，别让 ../ 或 con 之类进来
+        const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/
+        if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(name) || RESERVED.test(name)) {
+          console.error('✗ 库名只能用 a-z 0-9 _ -（1-32 位，不能以符号开头，不能是 con/prn 等保留名）')
+          process.exitCode = 1
+          return
+        }
+        const dirArg = argOf('--dir')
+        const root = dirArg ? path.resolve(dirArg) : path.join(home, 'memory-vault-' + name)
+        const dbFile = path.join(root, 'memory-eternal.db')
+        const existed = fs.existsSync(dbFile)
+        const { ensureVault } = await import('../lib/vault.js')
+        await ensureVault(root)
+        console.log((existed ? '✓ 库已存在：' : '✓ 已新建库：') + root)
+        if (has('--set-active')) {
+          const { writeActiveVault } = await import('../lib/vault-pref.js')
+          const w = writeActiveVault(root, process.env)
+          console.log(w.ok
+            ? '✓ 已写入「当前库」偏好（下一次解析生效；面板「切换库」也可以直接热切）'
+            : '✗ 写偏好失败：' + (w.error || '未知原因'))
+          if (!w.ok) process.exitCode = 1
+        }
+        console.log('  面板「设置 → 多库（按项目隔离）」里加一行 profile 即可跨库召回 / 按项目自动选库。')
+        return
+      }
+      if (sub === 'ls' || !sub) {
+        const rows = []
+        let entries = []
+        try { entries = fs.readdirSync(home, { withFileTypes: true }) } catch { /* home 读不到 */ }
+        for (const d of entries) {
+          if (!d.isDirectory() || !/^memory-vault/.test(d.name)) continue
+          const dir = path.join(home, d.name)
+          const dbFile = path.join(dir, 'memory-eternal.db')
+          let cards = -1
+          let sizeMB = 0
+          try {
+            const { probeDbFile } = await import('../lib/db.js')
+            const p = probeDbFile(dbFile)
+            cards = p.ok ? p.cards : -1
+            sizeMB = Math.round((fs.statSync(dbFile).size / 1024 / 1024) * 10) / 10
+          } catch { /* 目录里没有库 */ }
+          rows.push({ name: d.name, path: dir, cards, sizeMB })
+        }
+        if (has('--json')) { console.log(JSON.stringify({ ok: true, home, vaults: rows }, null, 2)); return }
+        console.log('DSH_HOME: ' + home)
+        if (!rows.length) console.log('  （还没有任何 memory-vault* 目录）')
+        for (const r of rows) {
+          console.log('  ' + r.name.padEnd(28) + (r.cards >= 0 ? r.cards + ' 张 / ' + r.sizeMB + 'MB' : '（无库）') + '  ' + r.path)
+        }
+        return
+      }
+      console.error('用法：dsh-memory vault new <name> [--dir DIR] [--set-active]   |   dsh-memory vault ls [--json]')
+      process.exitCode = 1
+      return
+    }
     case 'db': {
       // dsh-memory db rename <name.db> [--api ...]
       const sub = String(argv[1] || '')
@@ -772,6 +841,8 @@ MCP 侧只提供只读的 memory_audit_list —— 批准/驳回必须由人显�
   dsh-memory stop [--port N] [--json]        停止常驻看门狗（显式命令，配置变更不会自动停）
   dsh-memory restart [--port N] [--vault DIR] 停止并重新拉起看门狗（应用新版本）
   dsh-memory ledger [--days N] [--json]      记忆账本：召回注入 / 蒸馏调用 / 有用率
+  dsh-memory vault new <name> [--dir DIR] [--set-active]   新建本机库（建目录 + 初始化 schema；面板可直接热切）
+  dsh-memory vault ls [--json]               列出本机 memory-vault* 库（卡片数 / 体积 / 路径）
   dsh-memory audit list [--status pending] [--kind K] [--json]  列出待审/驳回卡片
   dsh-memory audit approve <path...> | reject <path...> [--reason "原因"]  人工批量审批
 

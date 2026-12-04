@@ -248,6 +248,16 @@ test('ensureHealthy：backupAutoRestore=false 时什么都不做（action=disabl
   }
 })
 
+// 业主明确要求：新版本 backupAutoRestore **默认打开**（库坏了要能自愈，不靠用户先找到开关）。
+test('backupAutoRestore 默认开：schema 默认 true，读取侧只在显式 false 时关闭', () => {
+  const schema = fs.readFileSync('index.js', 'utf8')
+  assert.match(schema, /backupAutoRestore:\s*z\.boolean\(\)\.default\(true\)/, 'schema 默认必须是 true')
+  const reader = fs.readFileSync('lib/auto-restore.js', 'utf8')
+  assert.match(reader, /autoRestore:\s*raw\.backupAutoRestore !== false/, '拿不到配置时必须按「开」处理（只有显式 false 才关）')
+  const api = fs.readFileSync('lib/api.js', 'utf8')
+  assert.match(api, /backupAutoRestore:\s*cfg\.backupAutoRestore !== false/, '面板回报的状态口径也要一致')
+})
+
 // 2026-12-04 事故：面板「导入还原」失败时会把上传内容留在 backups/import-*.db（整库体积），
 // 而保留策略只认 memory-eternal-*.db —— 4 次失败永久占掉 749MB。这里守住孤儿清理。
 test('备份时清理超过 24h 的孤儿导入介质，正在用的（新鲜）不删', async () => {
