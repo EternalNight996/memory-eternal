@@ -15,9 +15,12 @@
 A local SQLite knowledge base with a human review gate. One vault serves DSH, Claude Code, Codex, Cursor
 and any MCP client. Writes queue up for approval; reads use FTS5 + vector recall.
 
-> **v0.57.0 (stable)**: **two UI templates** (Classic / Minimal — switch in the top bar, no reload, no lost
-> state), a **Flow view**, **two-line source rows** on cards, host embedding params; the Minimal UI ships as
-> its own chunk, so classic users pay only **+1.7 KB** on first paint. See
+> **v0.58.0 (stable)**: the Minimal UI now has **Load more** (server-side offset paging — a 10k+ vault is
+> browsable, not just the first 150 cards); off-screen cards skip layout/paint via `content-visibility`;
+> appending stops at 600 cards and points you at filters. 0.57.0 brought **two UI templates**
+> (Classic / Minimal — switch in the top bar, no reload, no lost state), a **Flow view**,
+> **two-line source rows**, host embedding params, and a separate Minimal chunk so classic users pay only
+> **+1.7 KB** on first paint. See
 > [CHANGELOG](https://github.com/EternalNight996/memory-eternal/blob/main/docs/CHANGELOG.md) ·
 > [PERF](https://github.com/EternalNight996/memory-eternal/blob/main/docs/PERF.md).
 

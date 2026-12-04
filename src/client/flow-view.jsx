@@ -84,6 +84,8 @@ const FLOW_CSS = `
    默认 flex-shrink:1 会把几十张卡压成十几像素、标题全被裁掉（踩过两次，别再删）。 */
 .mxf-list > *{ flex:0 0 auto; }
 .mxf-card{ position:relative; display:block; width:100%; text-align:left; cursor:pointer;
+  /* 屏外卡片不参与布局/绘制：分流列最多 60 张 × 7 列，大库上滚动更稳（同极简版卡片列表的做法） */
+  content-visibility:auto; contain-intrinsic-size:auto 47px;
   padding:6px 8px 6px 10px; border-radius:8px; border:1px solid var(--mx-line-soft);
   background:var(--mx-panel-2); color:inherit; font:inherit; overflow:hidden; }
 .mxf-card::before{ content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--c, var(--mx-accent)); opacity:.85; }

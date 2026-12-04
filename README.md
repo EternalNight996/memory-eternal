@@ -15,8 +15,10 @@
 本地 SQLite 知识库 + 人工审核闸门，一份库同时服务 DSH、Claude Code、Codex、Cursor 和任何 MCP 客户端。
 写入先排队、人批了才进库；读取走 FTS5 + 向量召回，省 token 且可核对。
 
-> **v0.57.0（正式版）**：新增**两套界面**（经典版 / 极简版，顶栏一键切、不刷新不丢状态）、
-> **分流视图**、卡片**两行来源**、宿主嵌入参数；极简版拆成独立 chunk，经典版首屏只多 **1.7 KB**。
+> **v0.58.0（正式版）**：极简版卡片支持**「加载更多」**（服务端 offset 分页，1 万+ 张库能翻到底，
+> 不是只看得见前 150 张了）；屏外卡片 `content-visibility` 跳过布局绘制；追加上限 600 张后引导用筛选。
+> 上一版 0.57.0 带**两套界面**（经典版 / 极简版，顶栏一键切、不刷新不丢状态）、**分流视图**、
+> 卡片**两行来源**、宿主嵌入参数，极简版独立 chunk 让经典版首屏只多 **1.7 KB**。
 > 细节见 [更新日志](https://github.com/EternalNight996/memory-eternal/blob/main/docs/CHANGELOG.md) ·
 > [性能实测](https://github.com/EternalNight996/memory-eternal/blob/main/docs/PERF.md)。
 

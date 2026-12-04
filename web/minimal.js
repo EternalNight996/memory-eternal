@@ -329,6 +329,8 @@
    \u9ED8\u8BA4 flex-shrink:1 \u4F1A\u628A\u51E0\u5341\u5F20\u5361\u538B\u6210\u5341\u51E0\u50CF\u7D20\u3001\u6807\u9898\u5168\u88AB\u88C1\u6389\uFF08\u8E29\u8FC7\u4E24\u6B21\uFF0C\u522B\u518D\u5220\uFF09\u3002 */
 .mxf-list > *{ flex:0 0 auto; }
 .mxf-card{ position:relative; display:block; width:100%; text-align:left; cursor:pointer;
+  /* \u5C4F\u5916\u5361\u7247\u4E0D\u53C2\u4E0E\u5E03\u5C40/\u7ED8\u5236\uFF1A\u5206\u6D41\u5217\u6700\u591A 60 \u5F20 \xD7 7 \u5217\uFF0C\u5927\u5E93\u4E0A\u6EDA\u52A8\u66F4\u7A33\uFF08\u540C\u6781\u7B80\u7248\u5361\u7247\u5217\u8868\u7684\u505A\u6CD5\uFF09 */
+  content-visibility:auto; contain-intrinsic-size:auto 47px;
   padding:6px 8px 6px 10px; border-radius:8px; border:1px solid var(--mx-line-soft);
   background:var(--mx-panel-2); color:inherit; font:inherit; overflow:hidden; }
 .mxf-card::before{ content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--c, var(--mx-accent)); opacity:.85; }
