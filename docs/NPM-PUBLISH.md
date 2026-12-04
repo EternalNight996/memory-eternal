@@ -1,7 +1,13 @@
 # npm 发布 0.58.0：卡在哪里、怎么一步通
 
-> 现状（2026-12-04）：GitHub Release / git tag / gitee 代码 都已发布 0.58.0；
-> **npm 仍停在 0.56.0**。原因不在仓库，而在 npm 账号侧，必须由包 owner 操作。
+> ✅ **已解决（2026-12-04）**：用包 owner（mengbot）的 Granular token 走 **staged publishing** 发布成功：
+> `npm stage publish` → 网页 Approve → `dist-tags.latest = 0.58.0`
+> （tarball shasum `f019b9fe…`、146 文件 / 13.5 MB，可正常 `npm pack` 下载）。
+> 备忘：Trusted publishing（OIDC）在包侧仍未配好，CI 走它仍是 404；要长期自动化，
+> 请给仓库加 `NPM_TOKEN` secret（工作流已支持 token 兜底），或在包页面配好 trusted publisher。
+
+> 过程记录（2026-12-04 之前）：GitHub Release / git tag / gitee 代码 都已是 0.58.0，
+> 而 npm 停在 0.56.0 —— 原因是包授权（404），不是仓库问题。
 
 ## 1. 事实（都不是猜的）
 
