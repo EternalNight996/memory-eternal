@@ -93,3 +93,22 @@ node scripts/doctor.mjs
 5. **整个文件是单文件巨型组件（17000+ 行）**
    改任何被多处引用的值，先确认它**定义在哪一层作用域**。
    跨组件引用、函数误嵌套，是这里最容易犯的错
+
+## 写 JSON / 配置文件：禁止带 BOM（2026-12-04 事故）
+
+**禁止用 PowerShell 的 `Set-Content -Encoding UTF8` / `Out-File` 改 JSON。**
+Windows PowerShell 5.1 会写出 UTF-8 **BOM**（`EF BB BF`），而 `JSON.parse` 遇到 BOM 直接抛
+`Unexpected token '﻿'`。真实后果：改了 `~/.dsh/profiles/desktop/package.json` 之后，
+插件读配置 500 → `/api/config` 报「接口未识别」→ 面板白屏（查了半天以为版本问题）。
+
+**正确写法**（任选）：
+
+```powershell
+# 1) .NET 无 BOM
+[System.IO.File]::WriteAllText($p, $text, (New-Object System.Text.UTF8Encoding($false)))
+# 2) Node
+node -e "require('fs').writeFileSync(process.argv[1], process.argv[2])" $p $text
+```
+
+改完自检一行：`$b=[IO.File]::ReadAllBytes($p); "BOM=" + ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)` → 必须是 `False`。
+**JSON 一律优先用仓库里的 `write`/`edit` 工具或 node 脚本改，不用 PowerShell 重定向。**
