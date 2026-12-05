@@ -297,6 +297,9 @@ const smoke = await (async () => {
     else if (!sp.body.spaces.some((s) => s.name === 'memory-eternal' && s.system === true)) {
       errs.push('/spaces 缺主库空间 memory-eternal')
     }
+    // 索引健康必须可观测（写路径索引失败会标记待对账，这里只验证字段存在）
+    const hIdx = (h2.body && h2.body.index) || null
+    if (!hIdx || typeof hIdx.errors !== 'number') errs.push('/health 缺 index 健康字段（errors/lastError）')
     const cons = await fetch(B + '/spaces/consensus', { signal: AbortSignal.timeout(8000) })
     const consText = await cons.text()
     if (cons.status !== 200 || !/存储标准/.test(consText)) errs.push('/spaces/consensus 内容不对: ' + cons.status)

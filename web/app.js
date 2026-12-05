@@ -13110,7 +13110,10 @@
     agentLoadFail: "\u8BFB\u5BBF\u4E3B\u6E05\u5355\u5931\u8D25",
     spaceBackupTitle: "\u7A7A\u95F4\u5907\u4EFD\uFF08\u6574\u6587\u4EF6\u5939 zip\uFF09",
     spaceExportZip: "\u5BFC\u51FA zip",
-    spaceBackupHint: "\u6BCF\u4E2A\u7A7A\u95F4\u4E00\u4E2A zip\uFF1A\u4E00\u81F4\u6027\u5FEB\u7167 + \u5386\u53F2\u5907\u4EFD + manifest\u3002\u8FD8\u539F\u7528 POST /api/spaces/import\uFF08base64 zip\uFF09\u3002\u6362\u673A\u8FC1\u79FB\u65F6\u9010\u4E2A\u7A7A\u95F4\u5BFC\u51FA\u5373\u53EF\u3002",
+    spaceImportZip: "\u4ECE zip \u8FD8\u539F",
+    spaceImportDone: "\u5DF2\u8FD8\u539F\u7A7A\u95F4\u300C{space}\u300D\uFF0C{n} \u5F20\u5361",
+    spaceImportFail: "\u8FD8\u539F\u5931\u8D25",
+    spaceBackupHint: "\u6BCF\u4E2A\u7A7A\u95F4\u4E00\u4E2A zip\uFF1A\u4E00\u81F4\u6027\u5FEB\u7167 + \u5386\u53F2\u5907\u4EFD + manifest\u3002\u8FD8\u539F\u65F6\u9009\u90A3\u4E2A zip \u5373\u53EF\uFF08\u4F1A\u6821\u9A8C SQLite\uFF0C\u65E7\u5E93\u6539\u540D\u7559\u8BC1\uFF09\u3002",
     anonLabel: "\u4E34\u65F6\u514D token \u5BF9\u63A5",
     anonActiveTag: "\u5DF2\u5F00\u542F",
     anonHint: "\u4E3A\u8FC1\u79FB/\u6362\u73AF\u5883\u4E34\u65F6\u7528\uFF1A\u5F00\u542F\u540E\u672C\u673A\u6CA1\u6709\u5BC6\u94A5\u7684\u7A0B\u5E8F\u4E5F\u80FD\u5199 \u2014\u2014 \u5E26 X-Memory-Agent \u4E14\u540D\u5B57\u5DF2\u767B\u8BB0\u4F1A\u5199\u8FDB\u5B83\u81EA\u5DF1\u7684\u7A7A\u95F4\uFF0C\u4E0D\u5E26\u53EA\u80FD\u5199\u516C\u5171\u3002\u4EFB\u610F\u672C\u673A\u7A0B\u5E8F\u90FD\u80FD\u501F\u8FD9\u4E2A\u53E3\u5B50\u5199\u5165\uFF0C\u8FC1\u79FB\u5B8C\u8BF7\u7ACB\u523B\u5173\u95ED\u3002",
@@ -14718,7 +14721,10 @@
     agentLoadFail: "Failed to load hosts",
     spaceBackupTitle: "Space backups (folder zip)",
     spaceExportZip: "Export zip",
-    spaceBackupHint: "One zip per space: consistent snapshot + history + manifest. Restore via POST /api/spaces/import (base64 zip).",
+    spaceImportZip: "Restore from zip",
+    spaceImportDone: 'Restored space "{space}" with {n} cards',
+    spaceImportFail: "Restore failed",
+    spaceBackupHint: "One zip per space: consistent snapshot + history + manifest. Pick a zip to restore (SQLite is verified; old db is kept aside).",
     anonLabel: "Temporary token-free access",
     anonActiveTag: "ON",
     anonHint: "For migrations only: when on, local programs without a key can write \u2014 with X-Memory-Agent (registered name) they go to that host space, otherwise public only. Any local process can use this door; turn it off right after migrating.",
@@ -17738,7 +17744,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.60.0-beta.1" : "";
+  var CLIENT_VERSION = true ? "0.60.0-beta.2" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react3.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18019,7 +18025,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-05T21:15:56+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-05T22:32:23+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react3.useState)(0);
@@ -21534,6 +21540,7 @@ ${t("quoteHint")}`,
     const [err, setErr] = (0, import_react3.useState)("");
     const [anon, setAnon] = (0, import_react3.useState)(null);
     const [spaces, setSpaces] = (0, import_react3.useState)([]);
+    const importRef = (0, import_react3.useRef)(null);
     const load = (0, import_react3.useCallback)(async () => {
       try {
         const r = await fetch(`${API}/agents`).then((x) => x.json());
@@ -21624,6 +21631,38 @@ ${t("quoteHint")}`,
         setBusy("");
       }
     }, "grant");
+    const importZip = /* @__PURE__ */ __name(async (file) => {
+      if (!file) return;
+      setBusy("import");
+      try {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        const data = btoa(bin);
+        const r = await fetch(`${API}/spaces/import`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data })
+        }).then((x) => x.json()).catch(() => null);
+        if (r && r.ok) {
+          notify(t("spaceImportDone").replace("{space}", r.space || "").replace("{n}", String(r.cards || 0)), true);
+          try {
+            window.dispatchEvent(new CustomEvent("me-agents-changed"));
+          } catch {
+          }
+          await load();
+        } else notify(r && (r.hint || r.error) || t("spaceImportFail"), false);
+      } catch (e) {
+        notify(t("spaceImportFail") + "\uFF1A" + String(e && e.message || e), false);
+      } finally {
+        setBusy("");
+        try {
+          if (importRef.current) importRef.current.value = "";
+        } catch {
+        }
+      }
+    }, "importZip");
     const copyKey = /* @__PURE__ */ __name(async () => {
       try {
         await navigator.clipboard.writeText(issued.key);
@@ -21697,7 +21736,25 @@ ${t("quoteHint")}`,
             }
           }, children: t("spaceExportZip") })
         ] }, sp.name)) }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "mc-field-hint", style: { marginTop: 6, lineHeight: 1.7 }, children: t("spaceBackupHint") })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", gap: 8, marginTop: 8, alignItems: "center", flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+            "input",
+            {
+              ref: importRef,
+              type: "file",
+              accept: ".zip,application/zip",
+              style: { display: "none" },
+              onChange: (e) => importZip(e.target.files && e.target.files[0])
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "mc-btn", disabled: !!busy, onClick: () => {
+            try {
+              importRef.current && importRef.current.click();
+            } catch {
+            }
+          }, children: busy === "import" ? "\u2026" : t("spaceImportZip") }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "mc-field-hint", children: t("spaceBackupHint") })
+        ] })
       ] }) : null,
       rows.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "mc-card", style: { display: "flex", flexDirection: "column" }, children: rows.map((r2) => {
         const g = r2.grants || {};

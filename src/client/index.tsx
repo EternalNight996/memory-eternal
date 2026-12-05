@@ -2394,7 +2394,10 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   agentLoadFail: '读宿主清单失败',
   spaceBackupTitle: '空间备份（整文件夹 zip）',
   spaceExportZip: '导出 zip',
-  spaceBackupHint: '每个空间一个 zip：一致性快照 + 历史备份 + manifest。还原用 POST /api/spaces/import（base64 zip）。换机迁移时逐个空间导出即可。',
+  spaceImportZip: '从 zip 还原',
+  spaceImportDone: '已还原空间「{space}」，{n} 张卡',
+  spaceImportFail: '还原失败',
+  spaceBackupHint: '每个空间一个 zip：一致性快照 + 历史备份 + manifest。还原时选那个 zip 即可（会校验 SQLite，旧库改名留证）。',
   anonLabel: '临时免 token 对接',
   anonActiveTag: '已开启',
   anonHint: '为迁移/换环境临时用：开启后本机没有密钥的程序也能写 —— 带 X-Memory-Agent 且名字已登记会写进它自己的空间，不带只能写公共。任意本机程序都能借这个口子写入，迁移完请立刻关闭。',
@@ -4004,7 +4007,10 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   agentLoadFail: 'Failed to load hosts',
   spaceBackupTitle: 'Space backups (folder zip)',
   spaceExportZip: 'Export zip',
-  spaceBackupHint: 'One zip per space: consistent snapshot + history + manifest. Restore via POST /api/spaces/import (base64 zip).',
+  spaceImportZip: 'Restore from zip',
+  spaceImportDone: 'Restored space "{space}" with {n} cards',
+  spaceImportFail: 'Restore failed',
+  spaceBackupHint: 'One zip per space: consistent snapshot + history + manifest. Pick a zip to restore (SQLite is verified; old db is kept aside).',
   anonLabel: 'Temporary token-free access',
   anonActiveTag: 'ON',
   anonHint: 'For migrations only: when on, local programs without a key can write — with X-Memory-Agent (registered name) they go to that host space, otherwise public only. Any local process can use this door; turn it off right after migrating.',
@@ -10872,6 +10878,7 @@ function AgentsAdmin({ t, notify }) {
   const [err, setErr] = useState('')
   const [anon, setAnon] = useState(null)       // { enabled, since }
   const [spaces, setSpaces] = useState([])     // v2：主库 + 各宿主
+  const importRef = useRef(null)               // 空间 zip 还原（隐藏的文件选择）
   const load = useCallback(async () => {
     try {
       const r = await fetch(`${API}/agents`).then((x) => x.json())
@@ -10930,6 +10937,32 @@ function AgentsAdmin({ t, notify }) {
       else notify && notify((r && (r.hint || r.error)) || t('agentGrantFail'), false)
     } finally { setBusy('') }
   }
+  // 空间 zip 还原：zip 里自带 space 名，服务端校验后写回该空间（旧库改名留证）
+  const importZip = async (file) => {
+    if (!file) return
+    setBusy('import')
+    try {
+      const buf = await file.arrayBuffer()
+      const bytes = new Uint8Array(buf)
+      let bin = ''
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
+      const data = btoa(bin)
+      const r = await fetch(`${API}/spaces/import`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data }),
+      }).then((x) => x.json()).catch(() => null)
+      if (r && r.ok) {
+        notify(t('spaceImportDone').replace('{space}', r.space || '').replace('{n}', String(r.cards || 0)), true)
+        try { window.dispatchEvent(new CustomEvent('me-agents-changed')) } catch { /* 非浏览器 */ }
+        await load()
+      } else notify((r && (r.hint || r.error)) || t('spaceImportFail'), false)
+    } catch (e) {
+      notify(t('spaceImportFail') + '：' + String((e && e.message) || e), false)
+    } finally {
+      setBusy('')
+      try { if (importRef.current) importRef.current.value = '' } catch { /* 忽略 */ }
+    }
+  }
   const copyKey = async () => {
     try { await navigator.clipboard.writeText(issued.key); notify && notify(t('agentCopied'), true) } catch { /* 无剪贴板权限时手动选 */ }
   }
@@ -10981,7 +11014,19 @@ function AgentsAdmin({ t, notify }) {
               </div>
             ))}
           </div>
-          <div className="mc-field-hint" style={{ marginTop: 6, lineHeight: 1.7 }}>{t('spaceBackupHint')}</div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <input
+              ref={importRef}
+              type="file"
+              accept=".zip,application/zip"
+              style={{ display: 'none' }}
+              onChange={(e) => importZip(e.target.files && e.target.files[0])}
+            />
+            <button type="button" className="mc-btn" disabled={!!busy} onClick={() => { try { importRef.current && importRef.current.click() } catch { /* 忽略 */ } }}>
+              {busy === 'import' ? '…' : t('spaceImportZip')}
+            </button>
+            <span className="mc-field-hint">{t('spaceBackupHint')}</span>
+          </div>
         </div>
       ) : null}
       {rows.length ? (
