@@ -1178,7 +1178,8 @@ export const ZH = {
   search: '搜索',
   all: '全部',
   kindProject: '项目',
-  kindKnowledge: '知识',
+  kindKnowledge: '记忆',
+  kindIdea: '创意',
   kindOther: '其他',
   kindContent: '内容',
   kindPrompt: '提示词',
@@ -2813,7 +2814,8 @@ export const EN = {
   search: 'Search',
   all: 'All',
   kindProject: 'Projects',
-  kindKnowledge: 'Knowledge',
+  kindKnowledge: 'Memory',
+  kindIdea: 'Ideas',
   kindOther: 'Other',
   kindContent: 'Content',
   kindPrompt: 'Prompts',
@@ -4433,10 +4435,10 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   daysLeft: '{n} days left',
 }
 
-const KIND_IDS = ['all', 'core', 'project', 'knowledge', 'skill', 'content', 'prompt', 'business', 'tool', 'mistake']
-// 主类型：默认只铺这 6 个高频的（全部 / 核心记忆 / 项目 / 知识 / 技能 / 内容），
-// 其余（提示词 / 业务 / 工具 / 教训）折叠进「更多」—— 10 颗挤成两行是「看着乱」的直接原因。
-const KIND_PRIMARY = ['all', 'core', 'project', 'knowledge', 'skill', 'content']
+const KIND_IDS = ['all', 'core', 'project', 'knowledge', 'idea', 'skill', 'content', 'prompt', 'business', 'tool', 'mistake']
+// 主类型：默认只铺这几个高频的（全部 / 核心记忆 / 记忆 / 创意 / 项目 / 技能 / 内容），
+// 其余（提示词 / 业务 / 工具 / 教训）折叠进「更多」—— 挤成两行是「看着乱」的直接原因。
+const KIND_PRIMARY = ['all', 'core', 'knowledge', 'idea', 'project', 'skill', 'content']
 /** 「其他」类标签：识别不到的类型统一归到这里，chip 行不单独列出（只在行尾给一个筛选入口）。 */
 const isOtherTypeLabel = (label) => /^(其他|其它|other|unknown|未分类)$/i.test(String(label || '').trim())
 // 技能类型芯片默认只铺开前 8 个高频类型（47 个红队技能能分出十来种），其余折叠进「更多类型」。
@@ -4458,12 +4460,12 @@ const typeTagKind = (tag) => (String(tag || '').indexOf('技能类型:') === 0 ?
 const TYPE_CACHE = new Map()
 // 新建卡 / 统计里可选的普通类型（core 是审核时单独提升，不出现在普通创建下拉里）
 const FORM_KINDS = KIND_IDS.filter((k) => k !== 'all' && k !== 'core')
-const KIND_COLORS = { core: '#FF7A45', skill: '#8B5CF6', project: '#3B82F6', knowledge: '#10B981', content: '#F59E0B', prompt: '#A855F7', business: '#EC4899', tool: '#06B6D4', mistake: '#EF4444', other: '#6B7280' }
+const KIND_COLORS = { core: '#FF7A45', skill: '#8B5CF6', project: '#3B82F6', knowledge: '#10B981', idea: '#F59E0B', content: '#F97316', prompt: '#A855F7', business: '#EC4899', tool: '#06B6D4', mistake: '#EF4444', other: '#6B7280' }
 // issue #41：畸形卡（tags 是字符串 / undefined）曾让整页黑屏（React 根组件挂载失败）——
 // 渲染层一律走这个兜底，坏数据最多少显示几个标签，不能把整棵树带走。
 const tagsOf = (c) => (Array.isArray(c && c.tags) ? c.tags : [])
-const KIND_EMOJI = { core: '⭐', skill: '🧩', project: '📁', knowledge: '📚', content: '📝', prompt: '💬', business: '💼', tool: '🔧', mistake: '⚠️', other: '📎' }
-const KIND_LABELS = { core: 'kindCore', skill: 'kindSkill', project: 'kindProject', knowledge: 'kindKnowledge', content: 'kindContent', prompt: 'kindPrompt', business: 'kindBusiness', tool: 'kindTool', mistake: 'kindMistake', other: 'kindOther' }
+const KIND_EMOJI = { core: '⭐', skill: '🧩', project: '📁', knowledge: '📚', idea: '💡', content: '📝', prompt: '💬', business: '💼', tool: '🔧', mistake: '⚠️', other: '📎' }
+const KIND_LABELS = { core: 'kindCore', skill: 'kindSkill', project: 'kindProject', knowledge: 'kindKnowledge', idea: 'kindIdea', content: 'kindContent', prompt: 'kindPrompt', business: 'kindBusiness', tool: 'kindTool', mistake: 'kindMistake', other: 'kindOther' }
 // DSH 宿主自动沉淀卡的署名（与 index.js 的 DSH_AGENT 保持一致）。
 // 归一化：session:<uuid> / agent / unknown / 空 → deepseek-harness；claude-code → claude；其余取冒号前 token。
 const DSH_AGENT = 'deepseek-harness'

@@ -98,6 +98,22 @@ test('/spaces 与共识声明：列出主库 + 宿主，含 public/private 计�
   assert.match(consensusMarkdown(spaces), /memory-eternal/)
 })
 
+test('类型统一：knowledge 显示为记忆、新增 idea（创意）且默认公共、落在 11-Ideas', async () => {
+  const home = tmp(); process.env.MEMORY_SPACES_DIR = path.join(home, 'spaces')
+  const root = path.join(home, 'vault'); await ensureVault(root)
+  const { KIND_ROOTS } = await import('../lib/vault.js')
+  assert.equal(KIND_ROOTS.idea, '11-Ideas')
+  const idea = await writeCard(root, { kind: 'idea', title: '创业点子：本地记忆交易所', body: '把宿主验证过的经验打包成可复用的经验包。', status: 'approved' })
+  assert.match(idea.path, /^11-Ideas\//)
+  assert.equal(idea.store, 'cards')
+  assert.equal((await listCards(root, { status: ['approved'], visibility: 'public' })).filter((c) => c.kind === 'idea').length, 1)
+  // 无 LLM 的启发式分类：点子/创意类文本应识别为 idea
+  const { guessRawKind } = await import('../lib/capture.js')
+  assert.equal(guessRawKind({ title: '一个创业点子', body: '我觉得可以做一个帮人整理灵感的工具，这个想法挺有意思。' }), 'idea')
+  // 技能/核心仍是默认待审（配置豁免才生效），不影响本次类型扩展
+  assert.ok(['knowledge', 'idea'].includes(guessRawKind({ title: '普通讨论', body: '今天聊了聊实现细节。' })))
+})
+
 test('系统宿主空间：ensureHostSpace 登记 dsh 并建出 dsh.db（进程内沉淀用）', async () => {
   const home = tmp(); process.env.MEMORY_SPACES_DIR = path.join(home, 'spaces')
   const vault = path.join(home, 'vault'); await ensureVault(vault)

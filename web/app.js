@@ -11896,7 +11896,8 @@
     search: "\u641C\u7D22",
     all: "\u5168\u90E8",
     kindProject: "\u9879\u76EE",
-    kindKnowledge: "\u77E5\u8BC6",
+    kindKnowledge: "\u8BB0\u5FC6",
+    kindIdea: "\u521B\u610F",
     kindOther: "\u5176\u4ED6",
     kindContent: "\u5185\u5BB9",
     kindPrompt: "\u63D0\u793A\u8BCD",
@@ -13529,7 +13530,8 @@
     search: "Search",
     all: "All",
     kindProject: "Projects",
-    kindKnowledge: "Knowledge",
+    kindKnowledge: "Memory",
+    kindIdea: "Ideas",
     kindOther: "Other",
     kindContent: "Content",
     kindPrompt: "Prompts",
@@ -15147,8 +15149,8 @@
     expired: "Expired",
     daysLeft: "{n} days left"
   };
-  var KIND_IDS = ["all", "core", "project", "knowledge", "skill", "content", "prompt", "business", "tool", "mistake"];
-  var KIND_PRIMARY = ["all", "core", "project", "knowledge", "skill", "content"];
+  var KIND_IDS = ["all", "core", "project", "knowledge", "idea", "skill", "content", "prompt", "business", "tool", "mistake"];
+  var KIND_PRIMARY = ["all", "core", "knowledge", "idea", "project", "skill", "content"];
   var isOtherTypeLabel = /* @__PURE__ */ __name((label) => /^(其他|其它|other|unknown|未分类)$/i.test(String(label || "").trim()), "isOtherTypeLabel");
   var TYPE_CHIP_LIMIT = 8;
   var TYPE_TAG_PREFIXES = ["\u77E5\u8BC6\u7C7B\u578B:", "\u6280\u80FD\u7C7B\u578B:"];
@@ -15160,10 +15162,10 @@
   var typeTagKind = /* @__PURE__ */ __name((tag) => String(tag || "").indexOf("\u6280\u80FD\u7C7B\u578B:") === 0 ? "skill" : "knowledge", "typeTagKind");
   var TYPE_CACHE = /* @__PURE__ */ new Map();
   var FORM_KINDS = KIND_IDS.filter((k) => k !== "all" && k !== "core");
-  var KIND_COLORS = { core: "#FF7A45", skill: "#8B5CF6", project: "#3B82F6", knowledge: "#10B981", content: "#F59E0B", prompt: "#A855F7", business: "#EC4899", tool: "#06B6D4", mistake: "#EF4444", other: "#6B7280" };
+  var KIND_COLORS = { core: "#FF7A45", skill: "#8B5CF6", project: "#3B82F6", knowledge: "#10B981", idea: "#F59E0B", content: "#F97316", prompt: "#A855F7", business: "#EC4899", tool: "#06B6D4", mistake: "#EF4444", other: "#6B7280" };
   var tagsOf = /* @__PURE__ */ __name((c) => Array.isArray(c && c.tags) ? c.tags : [], "tagsOf");
-  var KIND_EMOJI = { core: "\u2B50", skill: "\u{1F9E9}", project: "\u{1F4C1}", knowledge: "\u{1F4DA}", content: "\u{1F4DD}", prompt: "\u{1F4AC}", business: "\u{1F4BC}", tool: "\u{1F527}", mistake: "\u26A0\uFE0F", other: "\u{1F4CE}" };
-  var KIND_LABELS = { core: "kindCore", skill: "kindSkill", project: "kindProject", knowledge: "kindKnowledge", content: "kindContent", prompt: "kindPrompt", business: "kindBusiness", tool: "kindTool", mistake: "kindMistake", other: "kindOther" };
+  var KIND_EMOJI = { core: "\u2B50", skill: "\u{1F9E9}", project: "\u{1F4C1}", knowledge: "\u{1F4DA}", idea: "\u{1F4A1}", content: "\u{1F4DD}", prompt: "\u{1F4AC}", business: "\u{1F4BC}", tool: "\u{1F527}", mistake: "\u26A0\uFE0F", other: "\u{1F4CE}" };
+  var KIND_LABELS = { core: "kindCore", skill: "kindSkill", project: "kindProject", knowledge: "kindKnowledge", idea: "kindIdea", content: "kindContent", prompt: "kindPrompt", business: "kindBusiness", tool: "kindTool", mistake: "kindMistake", other: "kindOther" };
   var DSH_AGENT = "deepseek-harness";
   var normAgent = /* @__PURE__ */ __name((sub) => {
     const s = String(sub || "");
@@ -17744,7 +17746,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.60.0-beta.3" : "";
+  var CLIENT_VERSION = true ? "0.60.0-beta.4" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react3.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18025,7 +18027,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-05T22:51:10+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-05T23:11:13+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react3.useState)(0);
