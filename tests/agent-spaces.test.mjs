@@ -80,49 +80,63 @@ test('私有空间目录：<宿主名>.db，而不是默认库名', () => {
   assert.equal(isSpacesPath(vault), false)
 })
 
-test('写入落点：宿主默认私有；公共要授权 + kind 白名单；无 key = 拒绝', () => {
+test('写入落点（v2）：写自己的库；project 永远私有；显式 private 生效；无 key = 拒绝', () => {
   const home = tmp()
   process.env.MEMORY_SPACES_DIR = path.join(home, 'spaces')
   const vault = path.join(home, 'vault')
   ensureVault(vault)
   createAgent(vault, { name: 'chatbot' })
   const identity = { kind: 'agent', name: 'chatbot', agent: { name: 'chatbot', grants: { publicWrite: false, privateAutoApprove: false } } }
-  const own = writeTargetOf(identity, '', 'content', { publicRoot: vault })
+  // 普通 knowledge：落到自己的库，可见性 public（v2 里 public 不需要额外授权，边界是人工审核）
+  const own = writeTargetOf(identity, '', 'knowledge', { publicRoot: vault })
   assert.equal(own.ok, true)
-  assert.equal(own.private, true)
   assert.equal(own.space, 'chatbot')
+  assert.equal(own.visibility, 'public')
   assert.equal(path.basename(own.root), 'chatbot')
-  const denied = writeTargetOf(identity, 'public', 'knowledge', { publicRoot: vault })
-  assert.equal(denied.ok, false)
-  assert.equal(denied.code, 'SPACE_DENIED')
-  identity.agent.grants.publicWrite = true
-  const badKind = writeTargetOf(identity, 'public', 'content', { publicRoot: vault })
-  assert.equal(badKind.ok, false)
-  assert.equal(badKind.code, 'SPACE_DENIED')
-  const good = writeTargetOf(identity, 'public', 'knowledge', { publicRoot: vault })
-  assert.equal(good.ok, true)
-  assert.equal(good.root, vault)
-  assert.equal(good.autoApprove, false, '公共写入永远不能自动批准')
+  // project：永远 private
+  const proj = writeTargetOf(identity, '', 'project', { publicRoot: vault })
+  assert.equal(proj.visibility, 'private')
+  // 显式 private 覆盖
+  const priv = writeTargetOf(identity, '', 'knowledge', { publicRoot: vault, visibility: 'private' })
+  assert.equal(priv.visibility, 'private')
+  // 旧参数 space=public 仍然可用（=写自己的库、public 可见）
+  const pub = writeTargetOf(identity, 'public', 'knowledge', { publicRoot: vault })
+  assert.equal(pub.ok, true)
+  assert.equal(pub.space, 'chatbot')
+  // 写别人的库：拒绝
+  const other = writeTargetOf(identity, 'dsh', 'knowledge', { publicRoot: vault })
+  assert.equal(other.ok, false)
+  assert.equal(other.code, 'SPACE_DENIED')
+  // 业主默认写主库
+  const owner = writeTargetOf({ kind: 'owner' }, '', 'knowledge', { publicRoot: vault })
+  assert.equal(owner.ok, true)
+  assert.equal(owner.space, 'memory-eternal')
+  assert.equal(owner.root, vault)
+  // 无身份：拒绝
   assert.equal(writeTargetOf({ kind: 'legacy' }, '', 'content', { publicRoot: vault }).code, 'NOT_REGISTERED')
   assert.equal(writeTargetOf({ kind: 'invalid', code: 'KEY_REVOKED' }, '', 'content', { publicRoot: vault }).code, 'KEY_REVOKED')
 })
-
-test('读取范围：宿主先私有后公共；宿主不能跨到别人的私有空间', () => {
+test('读取范围（v2）：宿主 = 自己 + 别人的公共卡；业主 public = 全部公共；all = 全部', () => {
   const home = tmp()
   process.env.MEMORY_SPACES_DIR = path.join(home, 'spaces')
   const vault = path.join(home, 'vault')
   ensureVault(vault)
   createAgent(vault, { name: 'chatbot' })
+  createAgent(vault, { name: 'dsh' })
   const identity = { kind: 'agent', name: 'chatbot', agent: { name: 'chatbot', grants: {} } }
   const def = readTargetsOf(identity, '', { publicRoot: vault })
-  assert.equal(def[0].space, 'chatbot', '默认先读自己的私有空间')
-  assert.equal(def[1].space, PUBLIC_SPACE, '公共空间作为兜底')
-  const all = readTargetsOf(identity, 'all', { publicRoot: vault })
-  assert.deepEqual(all.map((t) => t.space), [PUBLIC_SPACE], '宿主不能借 all 读别人的空间')
+  assert.equal(def[0].space, 'chatbot', '第一个目标必须是自己（含私有）')
+  assert.equal(def[0].visibility, undefined)
+  const others = def.slice(1)
+  assert.ok(others.length >= 2, '还要带上主库和别的宿主的公共卡')
+  for (const t of others) assert.equal(t.visibility, 'public', '别人的空间只读公共卡')
+  const ownPublic = readTargetsOf(identity, 'public', { publicRoot: vault })
+  assert.ok(ownPublic.every((t) => t.visibility === 'public'), 'public 视图全是公共卡')
   const ownerAll = readTargetsOf({ kind: 'owner' }, 'all', { publicRoot: vault })
-  assert.ok(ownerAll.length >= 2, '业主的「全部」要含公共 + 已有库的宿主空间')
+  assert.ok(ownerAll.length >= 3, '业主 all 要含主库 + 各宿主空间')
+  const ownerDefault = readTargetsOf({ kind: 'owner' }, '', { publicRoot: vault })
+  assert.equal(ownerDefault[0].space, 'memory-eternal', '业主默认看主库')
 })
-
 test('身份：mek_ 前缀才当 key；旧脚本（无 Origin）不是业主', () => {
   const home = tmp()
   process.env.MEMORY_SPACES_DIR = path.join(home, 'spaces')
@@ -138,7 +152,7 @@ test('身份：mek_ 前缀才当 key；旧脚本（无 Origin）不是业主', (
   assert.equal(requestIdentity(req({ authorization: 'Bearer ' + r.key + 'dead' }), { publicRoot: vault }).kind, 'invalid')
 })
 
-test('提交到公共（promote）：业主发起 → 公共待审；宿主自己被拒', async () => {
+test('私有→公共（promote）：本空间内改 visibility 并重回待审；宿主自己被拒', async () => {
   const home = tmp()
   process.env.MEMORY_SPACES_DIR = path.join(home, 'spaces')
   const vault = path.join(home, 'vault')
@@ -156,33 +170,39 @@ test('提交到公共（promote）：业主发起 → 公共待审；宿主自�
     await api(req, res)
     return out
   }
-  const created = createAgent(vault, { name: 'chatbot' })
-  const w = await call('/write', 'POST', { title: '私有经验', body: '只在私有空间里的内容' }, { authorization: 'Bearer ' + created.key })
+  const created = createAgent(vault, { name: 'chatbot', grants: { privateAutoApprove: true } })
+  const auth = { authorization: 'Bearer ' + created.key }
+  // 先写一张**私有且免审**的 knowledge 卡
+  const w = await call('/write', 'POST', { title: '私有经验', body: '这张卡先私有（已批准），再提交为公共。', visibility: 'private' }, auth)
   assert.equal(w.status, 200, w.body)
   const wp = JSON.parse(w.body)
-  // 宿主自己 promote → 403（否则等于它自己给自己开公共写权限）
-  const agentTry = await call('/promote', 'POST', { space: 'chatbot', path: wp.path }, { authorization: 'Bearer ' + created.key })
+  assert.equal(wp.space, 'chatbot')
+  assert.equal(wp.visibility, 'private')
+  assert.equal(wp.status, 'approved', '私有免审 + 已批准')
+  // 宿主自己 promote → 403
+  const agentTry = await call('/promote', 'POST', { space: 'chatbot', path: wp.path }, auth)
   assert.equal(agentTry.status, 403)
-  assert.equal(JSON.parse(agentTry.body).code, 'AGENT_FORBIDDEN')
-  // 旧脚本（无身份）也做不了
+  // 旧脚本 → 403
   const legacyTry = await call('/promote', 'POST', { space: 'chatbot', path: wp.path }, {})
   assert.equal(legacyTry.status, 403)
-  assert.equal(JSON.parse(legacyTry.body).code, 'OWNER_ONLY')
-  // 业主发起 → 公共待审
+  // 业主 → 改可见性 + 重回待审（不再复制到别的库）
   const ok = await call('/promote', 'POST', { space: 'chatbot', path: wp.path }, { 'x-me-owner': '1' })
   assert.equal(ok.status, 200, ok.body)
   const ob = JSON.parse(ok.body)
   assert.equal(ob.action, 'promoted')
-  const pubRow = getDb(vault).prepare('SELECT title, status, reason, submitted_by FROM quarantine WHERE path = ?').get(ob.path)
-  assert.ok(pubRow, '公共隔离区里必须有这张卡')
-  assert.equal(pubRow.status, 'pending', 'promote 永远是待审')
-  assert.match(String(pubRow.reason || ''), /chatbot/)
-  // 再提交一次：同内容已在公共 → exists，不重复建
-  const again = await call('/promote', 'POST', { space: 'chatbot', path: wp.path }, { 'x-me-owner': '1' })
-  const ab = JSON.parse(again.body)
-  assert.equal(ab.action, 'exists')
+  assert.equal(ob.visibility, 'public')
+  assert.equal(ob.status, 'pending')
+  const sdb = getDb(spaceDirOf('chatbot'))
+  const row = sdb.prepare('SELECT status, visibility FROM quarantine WHERE path = ?').get(wp.path)
+  assert.ok(row, '转为公共后应回到隔离区待审')
+  assert.equal(row.visibility, 'public')
+  // 项目卡不能提交为公共
+  const proj = await call('/write', 'POST', { kind: 'project', title: '项目卡', body: '项目卡按设计永远是私有。' }, auth)
+  const pp = JSON.parse(proj.body)
+  const projPromote = await call('/promote', 'POST', { space: 'chatbot', path: pp.path }, { 'x-me-owner': '1' })
+  assert.equal(projPromote.status, 400)
+  assert.equal(JSON.parse(projPromote.body).code, 'SPACE_DENIED')
 })
-
 test('多空间备份：公共库 + 每个有库的宿主空间都备一份', async () => {
   const home = tmp()
   process.env.MEMORY_SPACES_DIR = path.join(home, 'spaces')
@@ -262,7 +282,7 @@ test('删卡（/delete）也必须落在选中的空间：私有空间的卡删�
   const pdb = getDb(vault)
   assert.equal(pdb.prepare('SELECT 1 AS x FROM quarantine WHERE path = ?').get(wp.path), undefined, '公共库不该有这张卡')
 })
-test('免 token 模式：关闭=401；开启后无 key 写公共；带 X-Memory-Agent 写进该宿主空间', async () => {
+test('免 token 模式：关闭=401；开启后无 key 写主库；带 X-Memory-Agent 写进该宿主空间', async () => {
   const home = tmp()
   process.env.DSH_HOME = home
   process.env.MEMORY_SPACES_DIR = path.join(home, 'spaces')
@@ -284,27 +304,24 @@ test('免 token 模式：关闭=401；开启后无 key 写公共；带 X-Memory-
     return out
   }
   createAgent(vault, { name: 'chatbot' })
-  // 关闭：无 key 写入 401
   const off = await call('/write', 'POST', { title: '匿名A', body: '关闭免 token 时不该写进去' })
   assert.equal(off.status, 401)
-  // 打开：无 key 写公共（老行为）
   writeAnon({ enabled: true }, process.env)
-  const pub = await call('/write', 'POST', { title: '匿名公共卡', body: '免 token 模式下只能写公共空间的正文。' })
+  // 没自述名字：写主库（memory-eternal 空间）
+  const pub = await call('/write', 'POST', { title: '匿名主库卡', body: '免 token 且无自述时写入主库空间。' })
   assert.equal(pub.status, 200, pub.body)
-  assert.equal(JSON.parse(pub.body).space, 'public')
-  // 打开 + 自述名字：写进该宿主的私有空间（归位）
-  const own = await call('/write', 'POST', { title: '匿名私有卡', body: '带 X-Memory-Agent 时应该归到该宿主空间。' }, { 'x-memory-agent': 'chatbot' })
+  assert.equal(JSON.parse(pub.body).space, 'memory-eternal')
+  // 带自述名字：写进该宿主自己的库
+  const own = await call('/write', 'POST', { title: '匿名私有卡', body: '带 X-Memory-Agent 时归到该宿主空间。' }, { 'x-memory-agent': 'chatbot' })
   assert.equal(own.status, 200, own.body)
   assert.equal(JSON.parse(own.body).space, 'chatbot')
-  // 未登记的名字：不猜，退回公共
+  // 未登记的名字：不猜，退回主库
   const stranger = await call('/write', 'POST', { title: '陌生名字卡', body: '未登记的名字不能被当成宿主身份。' }, { 'x-memory-agent': 'nobody-here' })
   assert.equal(stranger.status, 200)
-  assert.equal(JSON.parse(stranger.body).space, 'public')
-  // 开关本身只能业主动
+  assert.equal(JSON.parse(stranger.body).space, 'memory-eternal')
+  // 开关只能业主动
   const forbid = await call('/anon', 'POST', { enabled: false })
   assert.equal(forbid.status, 403)
-  assert.equal(JSON.parse(forbid.body).code, 'OWNER_ONLY')
-  // 业主关掉 → 恢复 401
   const ownerOff = await call('/anon', 'POST', { enabled: false }, { 'x-me-owner': '1' })
   assert.equal(ownerOff.status, 200)
   assert.equal(readAnon(process.env).enabled, false)

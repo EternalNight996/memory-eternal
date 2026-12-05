@@ -89,6 +89,17 @@ console.log('════ 5. 宿主空间 ════')
 if (live) {
   try {
     const d = await fetch('http://127.0.0.1:' + live.port + '/memory-eternal/api/agents', { signal: AbortSignal.timeout(6000) }).then((r) => r.json())
+    // v2：空间清单（主库 + 宿主），带 public/private 计数
+    try {
+      const sp = await fetch('http://127.0.0.1:' + live.port + '/memory-eternal/api/spaces', { signal: AbortSignal.timeout(6000) }).then((r) => r.json())
+      const list = Array.isArray(sp.spaces) ? sp.spaces : []
+      for (const s of list) {
+        info(String(s.name).padEnd(18) + (s.system ? '[主库] ' : '       ') +
+          '卡 ' + (s.cards || 0) + '  公 ' + (s.public || 0) + ' / 私 ' + (s.private || 0) +
+          '  待审 ' + (s.pending || 0) + '  ' + ((s.db || '').split(/[\\/]/).pop() || '(无库)'))
+      }
+      pass('空间清单（v2）读取正常：' + list.length + ' 个')
+    } catch (e) { fail('/spaces 读取失败: ' + e.message) }
     const rows = Array.isArray(d.agents) ? d.agents : []
     if (!rows.length) info('还没有登记宿主（dsh-memory agent add <名字>）')
     for (const a of rows) {

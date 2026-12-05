@@ -13079,6 +13079,8 @@
     spaceLabel: "\u7A7A\u95F4",
     spaceAll: "\u5168\u90E8\uFF08\u53EA\u8BFB\uFF09",
     spacePublic: "\u516C\u5171",
+    spacePublicAll: "\u516C\u5171\uFF08\u5168\u90E8\uFF09",
+    spacePrimaryTag: "\uFF08\u4E3B\u5E93\uFF09",
     spaceAllReadonly: "\u53EA\u8BFB\u805A\u5408",
     spaceHint: "\u53EA\u5F71\u54CD\u672C\u9762\u677F\u770B\u54EA\u4E2A\u7A7A\u95F4\uFF1A\u5168\u90E8 = \u53EA\u8BFB\u805A\u5408\uFF08\u4E0D\u80FD\u5BA1\u6279/\u7F16\u8F91\uFF09\u3002\u5BBF\u4E3B\u7684\u5199\u5165\u7A7A\u95F4\u7531\u5B83\u7684\u5BC6\u94A5\u51B3\u5B9A\uFF1B\u9762\u677F\u81EA\u5DF1\u7684\u5199\u5165\u8DDF\u968F\u6240\u9009\u7A7A\u95F4\u3002",
     spaceAuditHint: "\u300C\u5168\u90E8\u300D\u89C6\u56FE\u4E0D\u80FD\u5BA1\u6279\uFF1A\u5148\u5728\u5DE6\u4E0A\u89D2\u5207\u5230\u516C\u5171\u6216\u67D0\u4E2A\u5BBF\u4E3B\u7A7A\u95F4\u3002",
@@ -13106,6 +13108,9 @@
     agentPending: "\u5F85\u5BA1",
     agentNone: "\u8FD8\u6CA1\u6709\u767B\u8BB0\u5BBF\u4E3B\u3002\u4E0A\u9762\u586B\u4E2A\u540D\u5B57\u5C31\u80FD\u53D1 key\u3002",
     agentLoadFail: "\u8BFB\u5BBF\u4E3B\u6E05\u5355\u5931\u8D25",
+    spaceBackupTitle: "\u7A7A\u95F4\u5907\u4EFD\uFF08\u6574\u6587\u4EF6\u5939 zip\uFF09",
+    spaceExportZip: "\u5BFC\u51FA zip",
+    spaceBackupHint: "\u6BCF\u4E2A\u7A7A\u95F4\u4E00\u4E2A zip\uFF1A\u4E00\u81F4\u6027\u5FEB\u7167 + \u5386\u53F2\u5907\u4EFD + manifest\u3002\u8FD8\u539F\u7528 POST /api/spaces/import\uFF08base64 zip\uFF09\u3002\u6362\u673A\u8FC1\u79FB\u65F6\u9010\u4E2A\u7A7A\u95F4\u5BFC\u51FA\u5373\u53EF\u3002",
     anonLabel: "\u4E34\u65F6\u514D token \u5BF9\u63A5",
     anonActiveTag: "\u5DF2\u5F00\u542F",
     anonHint: "\u4E3A\u8FC1\u79FB/\u6362\u73AF\u5883\u4E34\u65F6\u7528\uFF1A\u5F00\u542F\u540E\u672C\u673A\u6CA1\u6709\u5BC6\u94A5\u7684\u7A0B\u5E8F\u4E5F\u80FD\u5199 \u2014\u2014 \u5E26 X-Memory-Agent \u4E14\u540D\u5B57\u5DF2\u767B\u8BB0\u4F1A\u5199\u8FDB\u5B83\u81EA\u5DF1\u7684\u7A7A\u95F4\uFF0C\u4E0D\u5E26\u53EA\u80FD\u5199\u516C\u5171\u3002\u4EFB\u610F\u672C\u673A\u7A0B\u5E8F\u90FD\u80FD\u501F\u8FD9\u4E2A\u53E3\u5B50\u5199\u5165\uFF0C\u8FC1\u79FB\u5B8C\u8BF7\u7ACB\u523B\u5173\u95ED\u3002",
@@ -14682,6 +14687,8 @@
     spaceLabel: "Space",
     spaceAll: "All (read-only)",
     spacePublic: "Public",
+    spacePublicAll: "Public (all)",
+    spacePrimaryTag: " (primary)",
     spaceAllReadonly: "read-only aggregate",
     spaceHint: "Only changes which space this panel reads: All = read-only aggregate (no approve/edit). Where a host writes is decided by its key; panel writes follow the selected space.",
     spaceAuditHint: "Cannot approve in the All view: switch to Public or a host space first.",
@@ -14709,6 +14716,9 @@
     agentPending: "pending",
     agentNone: "No hosts registered yet. Type a name above to issue a key.",
     agentLoadFail: "Failed to load hosts",
+    spaceBackupTitle: "Space backups (folder zip)",
+    spaceExportZip: "Export zip",
+    spaceBackupHint: "One zip per space: consistent snapshot + history + manifest. Restore via POST /api/spaces/import (base64 zip).",
     anonLabel: "Temporary token-free access",
     anonActiveTag: "ON",
     anonHint: "For migrations only: when on, local programs without a key can write \u2014 with X-Memory-Agent (registered name) they go to that host space, otherwise public only. Any local process can use this door; turn it off right after migrating.",
@@ -17728,7 +17738,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.59.0-beta.1" : "";
+  var CLIENT_VERSION = true ? "0.60.0-beta.1" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react3.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18009,7 +18019,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-04T23:58:19+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-05T21:15:56+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react3.useState)(0);
@@ -18894,11 +18904,23 @@ ${COMPONENTS_CSS}
     }, [bump]);
     (0, import_react3.useEffect)(() => {
       let alive = true;
-      fetch(`${API}/agents`).then((r) => r.json()).then((d) => {
+      fetch(`${API}/spaces`).then((r) => r.json()).then((d) => {
         if (!alive) return;
-        const list = Array.isArray(d && d.agents) ? d.agents : [];
-        setSpaceList(list.filter((a) => !a.revokedAt).map((a) => ({ space: a.name, cards: Number(a.cards) || 0 })));
+        const list = Array.isArray(d && d.spaces) ? d.spaces : [];
+        setSpaceList(list.map((s) => ({
+          space: s.name,
+          cards: Number(s.cards) || 0,
+          pub: Number(s.public) || 0,
+          priv: Number(s.private) || 0,
+          system: s.system === true
+        })));
       }).catch(() => {
+        fetch(`${API}/agents`).then((r) => r.json()).then((d) => {
+          if (!alive) return;
+          const list = Array.isArray(d && d.agents) ? d.agents : [];
+          setSpaceList(list.filter((a) => !a.revokedAt).map((a) => ({ space: a.name, cards: Number(a.cards) || 0 })));
+        }).catch(() => {
+        });
       });
       fetch(`${API}/anon`).then((r) => r.json()).then((d) => {
         if (alive) setAnonMode(!!(d && d.ok && d.enabled));
@@ -19170,7 +19192,7 @@ ${COMPONENTS_CSS}
       setOnlyPinned(false);
       loadCards("all", "", "all", { tag: "" });
     }, "clearAllFilters");
-    const inHostSpace = !!viewSpace && viewSpace !== "public" && viewSpace !== "all";
+    const inHostSpace = !!viewSpace && viewSpace !== "public" && viewSpace !== "all" && viewSpace !== "memory-eternal";
     const authorFilterEl = inHostSpace ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "mc-chip", title: t("authorFilterHint"), children: [
       "\u270D\uFE0F ",
       t("spaceAuthorOnly").replace("{name}", viewSpace)
@@ -19226,7 +19248,7 @@ ${COMPONENTS_CSS}
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
                 "select",
                 {
-                  value: viewSpace || "public",
+                  value: viewSpace || "memory-eternal",
                   onChange: (e) => applyViewSpace(e.target.value),
                   "aria-label": t("spaceLabel"),
                   style: {
@@ -19242,13 +19264,12 @@ ${COMPONENTS_CSS}
                     maxWidth: 180
                   },
                   children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "all", children: t("spaceAll") }),
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "public", children: t("spacePublic") }),
-                    spaceList.map((a) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: a.space, children: a.space + (a.cards ? " (" + a.cards + ")" : "") }, a.space))
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "public", children: t("spacePublicAll") }),
+                    spaceList.map((s) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: s.space, children: s.space + (s.system ? t("spacePrimaryTag") : "") + " \xB7 " + s.pub + "\u516C/" + s.priv + "\u79C1" + (s.cards ? "" : " \xB7 \u7A7A") }, s.space))
                   ]
                 }
               ),
-              (viewSpace || "public") === "all" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { fontSize: 10.5, opacity: 0.6 }, children: t("spaceAllReadonly") }) : null
+              (viewSpace || "memory-eternal") === "public" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { fontSize: 10.5, opacity: 0.6 }, children: t("spaceAllReadonly") }) : null
             ] }),
             anonMode ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
               "span",
@@ -21512,6 +21533,7 @@ ${t("quoteHint")}`,
     const [issued, setIssued] = (0, import_react3.useState)(null);
     const [err, setErr] = (0, import_react3.useState)("");
     const [anon, setAnon] = (0, import_react3.useState)(null);
+    const [spaces, setSpaces] = (0, import_react3.useState)([]);
     const load = (0, import_react3.useCallback)(async () => {
       try {
         const r = await fetch(`${API}/agents`).then((x) => x.json());
@@ -21525,6 +21547,11 @@ ${t("quoteHint")}`,
       try {
         const a = await fetch(`${API}/anon`).then((x) => x.json());
         if (a && a.ok) setAnon({ enabled: a.enabled === true, since: a.since || "" });
+      } catch {
+      }
+      try {
+        const sp = await fetch(`${API}/spaces`).then((x) => x.json());
+        if (sp && sp.ok) setSpaces(sp.spaces || []);
       } catch {
       }
     }, []);
@@ -21646,6 +21673,31 @@ ${t("quoteHint")}`,
           /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "mc-btn", onClick: copyKey, children: t("agentCopy") })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "mc-field-hint", style: { marginTop: 6 }, children: t("agentKeyHint") })
+      ] }) : null,
+      spaces.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "mc-card", style: { padding: "10px 12px" }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontSize: 12, fontWeight: 600, marginBottom: 6 }, children: t("spaceBackupTitle") }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: spaces.map((sp) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("b", { style: { fontSize: 12, minWidth: 120 }, children: sp.name }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { fontSize: 11.5, opacity: 0.7 }, children: [
+            t("agentCards"),
+            " ",
+            sp.cards || 0,
+            " \xB7 ",
+            sp.public || 0,
+            "/",
+            sp.private || 0,
+            " \xB7 ",
+            (sp.db || "").split(/[\\/]/).pop()
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { flex: 1 } }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "mc-btn", onClick: () => {
+            try {
+              window.open(`${API}/spaces/export?space=${encodeURIComponent(sp.name)}`, "_blank");
+            } catch {
+            }
+          }, children: t("spaceExportZip") })
+        ] }, sp.name)) }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "mc-field-hint", style: { marginTop: 6, lineHeight: 1.7 }, children: t("spaceBackupHint") })
       ] }) : null,
       rows.length ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "mc-card", style: { display: "flex", flexDirection: "column" }, children: rows.map((r2) => {
         const g = r2.grants || {};

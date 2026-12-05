@@ -62,5 +62,6 @@ test('接线守卫：客户端把标签筛选接进请求、芯片可点、片�
   assert.match(src, /where: 'semantic'|'"semantic"'|matchWhere === 'semantic'/, '语义召回要单独标记（不做字面高亮）')
   const api = read('lib/api.js')
   assert.match(api, /const tag = \(query\.get\('tag'\) \|\| ''\)\.trim\(\)/)
-  assert.match(api, /countCards\(vaultRoot, \{ status: want, kind, agent, tag \}\)/)
+  // v2 起还可能带 visibility（联邦公共视图）；守卫只要求 tag 仍然被透传
+  assert.match(api, /countCards\(vaultRoot, \{ status: want, kind, agent, tag(?:[^}]*visibility[^}]*)? \}\)/)
 })

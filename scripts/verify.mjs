@@ -291,6 +291,15 @@ const smoke = await (async () => {
     }
     const agLegacy = await getH('/agents', {})
     if (agLegacy.status !== 200) errs.push('/agents 应允许本机读取，实际 ' + agLegacy.status)
+    // v2 联邦：空间清单 + 共识声明必须可用，且主库空间名列其中
+    const sp = await getH('/spaces', { 'x-me-owner': '1' })
+    if (sp.status !== 200 || !sp.body || !Array.isArray(sp.body.spaces)) errs.push('/spaces 不正常: ' + sp.status)
+    else if (!sp.body.spaces.some((s) => s.name === 'memory-eternal' && s.system === true)) {
+      errs.push('/spaces 缺主库空间 memory-eternal')
+    }
+    const cons = await fetch(B + '/spaces/consensus', { signal: AbortSignal.timeout(8000) })
+    const consText = await cons.text()
+    if (cons.status !== 200 || !/存储标准/.test(consText)) errs.push('/spaces/consensus 内容不对: ' + cons.status)
     const badWrite = await fetch(B + '/write', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ title: 'x', body: 'y' }), signal: AbortSignal.timeout(8000),

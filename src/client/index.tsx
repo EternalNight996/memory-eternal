@@ -2363,6 +2363,8 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   spaceLabel: '空间',
   spaceAll: '全部（只读）',
   spacePublic: '公共',
+  spacePublicAll: '公共（全部）',
+  spacePrimaryTag: '（主库）',
   spaceAllReadonly: '只读聚合',
   spaceHint: '只影响本面板看哪个空间：全部 = 只读聚合（不能审批/编辑）。宿主的写入空间由它的密钥决定；面板自己的写入跟随所选空间。',
   spaceAuditHint: '「全部」视图不能审批：先在左上角切到公共或某个宿主空间。',
@@ -2390,6 +2392,9 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   agentPending: '待审',
   agentNone: '还没有登记宿主。上面填个名字就能发 key。',
   agentLoadFail: '读宿主清单失败',
+  spaceBackupTitle: '空间备份（整文件夹 zip）',
+  spaceExportZip: '导出 zip',
+  spaceBackupHint: '每个空间一个 zip：一致性快照 + 历史备份 + manifest。还原用 POST /api/spaces/import（base64 zip）。换机迁移时逐个空间导出即可。',
   anonLabel: '临时免 token 对接',
   anonActiveTag: '已开启',
   anonHint: '为迁移/换环境临时用：开启后本机没有密钥的程序也能写 —— 带 X-Memory-Agent 且名字已登记会写进它自己的空间，不带只能写公共。任意本机程序都能借这个口子写入，迁移完请立刻关闭。',
@@ -3968,6 +3973,8 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   spaceLabel: 'Space',
   spaceAll: 'All (read-only)',
   spacePublic: 'Public',
+  spacePublicAll: 'Public (all)',
+  spacePrimaryTag: ' (primary)',
   spaceAllReadonly: 'read-only aggregate',
   spaceHint: 'Only changes which space this panel reads: All = read-only aggregate (no approve/edit). Where a host writes is decided by its key; panel writes follow the selected space.',
   spaceAuditHint: 'Cannot approve in the All view: switch to Public or a host space first.',
@@ -3995,6 +4002,9 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   agentPending: 'pending',
   agentNone: 'No hosts registered yet. Type a name above to issue a key.',
   agentLoadFail: 'Failed to load hosts',
+  spaceBackupTitle: 'Space backups (folder zip)',
+  spaceExportZip: 'Export zip',
+  spaceBackupHint: 'One zip per space: consistent snapshot + history + manifest. Restore via POST /api/spaces/import (base64 zip).',
   anonLabel: 'Temporary token-free access',
   anonActiveTag: 'ON',
   anonHint: 'For migrations only: when on, local programs without a key can write — with X-Memory-Agent (registered name) they go to that host space, otherwise public only. Any local process can use this door; turn it off right after migrating.',
@@ -8383,14 +8393,23 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
   // 跟随 dataVer 重取：新登记宿主后不用刷新页面就能出现在下拉里。
   useEffect(() => {
     let alive = true
-    fetch(`${API}/agents`)
+    fetch(`${API}/spaces`)
       .then((r) => r.json())
       .then((d) => {
         if (!alive) return
+        // v2：空间清单 = 主库(memory-eternal) + 各宿主；每项带 public/private 计数
+        const list = Array.isArray(d && d.spaces) ? d.spaces : []
+        setSpaceList(list.map((s) => ({
+          space: s.name, cards: Number(s.cards) || 0,
+          pub: Number(s.public) || 0, priv: Number(s.private) || 0,
+          system: s.system === true,
+        })))
+      })
+      .catch(() => { /* 旧服务端没有 /spaces：退回 /agents */ fetch(`${API}/agents`).then((r) => r.json()).then((d) => {
+        if (!alive) return
         const list = Array.isArray(d && d.agents) ? d.agents : []
         setSpaceList(list.filter((a) => !a.revokedAt).map((a) => ({ space: a.name, cards: Number(a.cards) || 0 })))
-      })
-      .catch(() => { /* 旧服务端没有 /agents：只用公共/全部 */ })
+      }).catch(() => {}) })
     fetch(`${API}/anon`)
       .then((r) => r.json())
       .then((d) => { if (alive) setAnonMode(!!(d && d.ok && d.enabled)) })
@@ -8685,7 +8704,8 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
 
   // 「署名」筛选控件（原先内联在筛选区里；抽出来是为了让筛选区保持三栏的紧凑结构）。
   // 维度说明：空间 = 看哪个库；署名 = 卡是谁写的。某个宿主自己的空间里署名恒定，换成说明 chip。
-  const inHostSpace = !!viewSpace && viewSpace !== 'public' && viewSpace !== 'all'
+  // 只有“某个宿主的空间”里署名才是恒定的；公共视图与主库仍可能混有多个署名
+  const inHostSpace = !!viewSpace && viewSpace !== 'public' && viewSpace !== 'all' && viewSpace !== 'memory-eternal'
   const authorFilterEl = inHostSpace ? (
     <span className="mc-chip" title={t('authorFilterHint')}>
       ✍️ {t('spaceAuthorOnly').replace('{name}', viewSpace)}
@@ -8741,7 +8761,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8, flex: 'none' }} title={t('spaceHint')}>
             <span style={{ fontSize: 11, opacity: 0.62 }}>{t('spaceLabel')}</span>
             <select
-              value={viewSpace || 'public'}
+              value={viewSpace || 'memory-eternal'}
               onChange={(e) => applyViewSpace(e.target.value)}
               aria-label={t('spaceLabel')}
               style={{
@@ -8750,13 +8770,14 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
                 background: 'var(--dsw-alias-bg-l0, #fff)', color: 'inherit', outline: 'none', cursor: 'pointer', maxWidth: 180,
               }}
             >
-              <option value="all">{t('spaceAll')}</option>
-              <option value="public">{t('spacePublic')}</option>
-              {spaceList.map((a) => (
-                <option key={a.space} value={a.space}>{a.space + (a.cards ? ' (' + a.cards + ')' : '')}</option>
+              <option value="public">{t('spacePublicAll')}</option>
+              {spaceList.map((s) => (
+                <option key={s.space} value={s.space}>
+                  {s.space + (s.system ? t('spacePrimaryTag') : '') + ' · ' + s.pub + '公/' + s.priv + '私' + (s.cards ? '' : ' · 空')}
+                </option>
               ))}
             </select>
-            {(viewSpace || 'public') === 'all' ? (
+            {(viewSpace || 'memory-eternal') === 'public' ? (
               <span style={{ fontSize: 10.5, opacity: 0.6 }}>{t('spaceAllReadonly')}</span>
             ) : null}
           </span>
@@ -10850,6 +10871,7 @@ function AgentsAdmin({ t, notify }) {
   const [issued, setIssued] = useState(null)   // { name, key }
   const [err, setErr] = useState('')
   const [anon, setAnon] = useState(null)       // { enabled, since }
+  const [spaces, setSpaces] = useState([])     // v2：主库 + 各宿主
   const load = useCallback(async () => {
     try {
       const r = await fetch(`${API}/agents`).then((x) => x.json())
@@ -10859,6 +10881,10 @@ function AgentsAdmin({ t, notify }) {
       const a = await fetch(`${API}/anon`).then((x) => x.json())
       if (a && a.ok) setAnon({ enabled: a.enabled === true, since: a.since || '' })
     } catch { /* 旧服务端没有这个接口 */ }
+    try {
+      const sp = await fetch(`${API}/spaces`).then((x) => x.json())
+      if (sp && sp.ok) setSpaces(sp.spaces || [])
+    } catch { /* 旧服务端没有 /spaces */ }
   }, [])
   const toggleAnon = async (next) => {
     setBusy('anon')
@@ -10939,6 +10965,23 @@ function AgentsAdmin({ t, notify }) {
             <button type="button" className="mc-btn" onClick={copyKey}>{t('agentCopy')}</button>
           </div>
           <div className="mc-field-hint" style={{ marginTop: 6 }}>{t('agentKeyHint')}</div>
+        </div>
+      ) : null}
+      {/* 空间备份（v2）：整文件夹 zip，按空间分别导出 */}
+      {spaces.length ? (
+        <div className="mc-card" style={{ padding: '10px 12px' }}>
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>{t('spaceBackupTitle')}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {spaces.map((sp) => (
+              <div key={sp.name} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <b style={{ fontSize: 12, minWidth: 120 }}>{sp.name}</b>
+                <span style={{ fontSize: 11.5, opacity: 0.7 }}>{t('agentCards')} {sp.cards || 0} · {sp.public || 0}/{sp.private || 0} · {(sp.db || '').split(/[\\/]/).pop()}</span>
+                <div style={{ flex: 1 }} />
+                <button type="button" className="mc-btn" onClick={() => { try { window.open(`${API}/spaces/export?space=${encodeURIComponent(sp.name)}`, '_blank') } catch { /* 忽略 */ } }}>{t('spaceExportZip')}</button>
+              </div>
+            ))}
+          </div>
+          <div className="mc-field-hint" style={{ marginTop: 6, lineHeight: 1.7 }}>{t('spaceBackupHint')}</div>
         </div>
       ) : null}
       {rows.length ? (
