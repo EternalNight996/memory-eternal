@@ -12,11 +12,11 @@ import { setAuditConfig } from '../lib/db.js'
 
 const makeRoot = () => fs.mkdtempSync(path.join(os.tmpdir(), 'me-core-'))
 async function seed(root, title, body) {
-  setAuditConfig(root, { auditMode: 'none', auditExemptAgents: [], auditExemptKinds: [] })
+  // 默认配置（审核全开）：core 必须待审，测试里模拟业主批准
+  setAuditConfig(root, { auditMode: 'all', auditExemptAgents: [], auditExemptKinds: [] })
   const r = await writeCard(root, { kind: 'core', title, body, status: 'approved', submittedBy: 'test' })
   assert.equal(r.ok, true, '写入核心卡失败: ' + JSON.stringify(r))
-  // core 不论 auditMode / 显式 status 如何都先待审；测试里模拟用户批准。
-  assert.equal(r.status, 'pending', '核心卡必须强制待审')
+  assert.equal(r.status, 'pending', '核心卡默认必须待审')
   await setCardStatus(root, r.path, 'approved')
   return r.path
 }
@@ -62,21 +62,28 @@ test('已批准普通卡可提升为核心，审核中的卡不能提升', async
   assert.equal(pending.ok, true)
   await assert.rejects(() => setCardKind(root, pending.path, 'core'), /已批准|审核/)
 })
-test('core 卡强制待审：auditMode=none 也不能免审', async () => {
+test('core 卡默认待审；业主显式豁免（auditExemptKinds 含 core）才免审', async () => {
   const root = makeRoot()
-  setAuditConfig(root, { auditMode: 'none', auditExemptAgents: ['__all__'], auditExemptKinds: ['__all__'] })
-  const r = await writeCard(root, { kind: 'core', title: '免审测试', body: '核心偏好必须人工审核。', status: 'approved', submittedBy: 'test' })
-  assert.equal(r.ok, true)
-  assert.equal(r.status, 'pending')
-  assert.equal(r.store, 'quarantine')
+  // 默认：必须人工批
+  setAuditConfig(root, { auditMode: 'all', auditExemptAgents: [], auditExemptKinds: [] })
+  const r1 = await writeCard(root, { kind: 'core', title: '默认待审', body: '核心偏好默认必须人工审核。', status: 'approved', submittedBy: 'test' })
+  assert.equal(r1.status, 'pending')
+  assert.equal(r1.store, 'quarantine')
+  // 业主显式加白 core → 直接生效（「根据配置处理，需要审批则审批」）
+  setAuditConfig(root, { auditMode: 'all', auditExemptAgents: [], auditExemptKinds: ['core'] })
+  const r2 = await writeCard(root, { kind: 'core', title: '免审生效', body: '业主已把 core 加进免审类型。', status: 'approved', submittedBy: 'test' })
+  assert.equal(r2.status, 'approved')
+  assert.equal(r2.store, 'cards')
 })
 
-test('自动沉淀能建议 core，但数据库层仍强制待审', () => {
+test('自动沉淀能建议 core；数据库层默认待审、按配置豁免', () => {
   const capture = readFileSync(new URL('../lib/capture.js', import.meta.url), 'utf8')
   assert.match(capture, /knowledge|project|content|prompt|business|tool|mistake|core/)
   assert.match(capture, /core 只在/)
   const db = readFileSync(new URL('../lib/db.js', import.meta.url), 'utf8')
-  assert.match(db, /kind\) === 'core'\) return 'pending'/)
+  // 守卫：core/skill 走「默认待审 + 配置豁免」分支，而不是无条件 pending
+  assert.match(db, /String\(kind\) === 'core' \|\| String\(kind\) === 'skill'/)
+  assert.match(db, /auditExemptKinds/)
 })
 
 test('宿主在 systemPrompt 里注入核心记忆，且配置有默认值', () => {

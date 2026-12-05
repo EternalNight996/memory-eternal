@@ -38,6 +38,7 @@ import { installRejectionGuard } from './lib/process-guard.js'
 installRejectionGuard('memory-eternal')
 // 自动沉淀写哪里：云端模式下默认**只写云端**（不再往本地库插，见 lib/capture-target.js）
 import { resolveCaptureTarget, CLOUD_WRITE_MODES } from './lib/capture-target.js'
+import { ensureHostSpace, listAgents, agentSpaceRoot } from './lib/agent-registry.js'
 import { createHub } from './lib/sse.js'
 import { summarizeTurn, summarizeTurnDetailed, routeCandidates, sessionRouteFrom, extractLastTurn, sliceNewEvents, sessionEvents, sessionEventApi, createCaptureHealth, resolveRoute, captureCard, captureUpdate, pickNeighbors, hasUsableContent, deriveTitle, looksTruncated, maxTokenLadder, guessRawKind, preferenceLines, DEFAULT_CAPTURE_MAX_TOKENS, MAX_CAPTURE_MAX_TOKENS } from './lib/capture.js'
 import { markCloudSynced } from './lib/vault.js'
@@ -1137,7 +1138,10 @@ export function apply(ctx, config) {
       const cfg = settings.get() ?? {}
       if (cfg.enabled === false || cfg.autoCapture === false) return
       // 本会话实际使用的库（#15）：会话工作区命中 vaultProfiles[].match.workspace 时写进对应项目库。
-      const root = vaultDir(sessionWorkspace(agent))
+      // v2：否则写进 **DSH 自己的空间**（dsh.db），不再往主库插 —— 主库（memory-eternal）是业主的库。
+      const sessionRoot = vaultDir(sessionWorkspace(agent))
+      const dshSpace = ensureHostSpace(vaultDir(), 'dsh')
+      const root = sessionRoot === vaultDir() && dshSpace.ok ? dshSpace.root : sessionRoot
       if (root !== vaultDir()) syncAudit(root)
       const llm = ctx.get('llm')
       // 水位从 0 开始的那一轮（重启后同一会话的第一轮）会把整段历史切进来——
@@ -1669,29 +1673,53 @@ export function apply(ctx, config) {
         // 作用域（#10）：留空 = 当前激活库；all = 跨库聚合；库名 = 指定 profile；路径前缀 = 命中多个库
         const scope = String(args.scope || '').trim()
         const roots = vaultRoots(workspace)
-        let targets = [{ name: '', root: vaultDir(workspace) }]
+        // v2 联邦（宿主视角）：自己的空间（含私有）+ 主库与其它空间的**公共卡**。
+        const fedTargets = () => {
+          const out = []
+          const main = vaultDir(workspace)
+          try {
+            const dsh = ensureHostSpace(vaultDir(), 'dsh')
+            if (dsh.ok && dsh.root) out.push({ name: 'dsh', root: dsh.root })
+          } catch { /* 没权限就算了，下面还有主库 */ }
+          out.push({ name: 'memory-eternal', root: main, visibility: 'public' })
+          try {
+            for (const a of listAgents(vaultDir())) {
+              if (a.revokedAt || a.name === 'dsh') continue
+              const d = agentSpaceRoot(a.name)
+              if (d.exists) out.push({ name: a.name, root: d.root, visibility: 'public' })
+            }
+          } catch { /* 注册表读不到：只给主库公共 */ }
+          return out
+        }
+        let targets = fedTargets()
         let scoped = false
         if (scope) {
           const want = scope.toLowerCase()
+          const pool = () => {
+            const seen = new Set(roots.map((r) => r.root))
+            return roots.concat(fedTargets().filter((t) => !seen.has(t.root)))
+          }
           if (want === 'all') {
-            targets = roots
+            targets = pool()
             scoped = true
           } else {
-            const byName = roots.filter((r) => String(r.name || '').toLowerCase() === want)
+            const all = pool()
+            const byName = all.filter((r) => String(r.name || '').toLowerCase() === want)
             const prefix = scope.replace(/\\/g, '/').toLowerCase()
-            const byPath = roots.filter((r) => r.root.replace(/\\/g, '/').toLowerCase().startsWith(prefix))
+            const byPath = all.filter((r) => r.root.replace(/\\/g, '/').toLowerCase().startsWith(prefix))
             targets = byName.length ? byName : byPath
             if (!targets.length) {
-              return `未找到匹配「${scope}」的记忆库。可用：${roots.map((r) => r.name || r.root).join('、')}（也可用 scope=\"all\" 跨库检索）`
+              return `未找到匹配「${scope}」的记忆库。可用：${all.map((r) => r.name || r.root).join('、')}（也可用 scope="all" 跨库检索）`
             }
             scoped = true
           }
         }
-        const multi = scoped
+        const multi = scoped || targets.length > 1
         let hits = []
         for (const target of targets) {
           try {
-            const part = await search(target.root, query, { limit, minScore: 2 })
+            // 别人的空间只取公共卡（visibility 过滤在 SQL 里，project 卡永远 private）
+            const part = await search(target.root, query, { limit, minScore: 2, visibility: target.visibility || '' })
             for (const h of part) hits.push(multi ? { ...h, vault: target.name || target.root } : h)
           } catch { /* 单个库失败不影响其它库 */ }
         }

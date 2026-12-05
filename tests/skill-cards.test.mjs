@@ -24,14 +24,18 @@ function fakeRegistry(content = 'Use the alpha skill carefully.', version = '') 
   }
 }
 
-test('skill 卡强制待审且落在 10-Skills 目录（auditMode=none 也不能免审）', async () => {
+test('skill 卡默认待审且落在 10-Skills；业主显式豁免 skill 才免审', async () => {
   const root = makeRoot()
-  setAuditConfig(root, { auditMode: 'none', auditExemptAgents: ['__all__'], auditExemptKinds: ['__all__'] })
+  setAuditConfig(root, { auditMode: 'all', auditExemptAgents: [], auditExemptKinds: [] })
   const r = await writeCard(root, { kind: 'skill', title: 'alpha', body: '技能正文：这是一段足够长的技能说明。', source: 'skill:alpha', submittedBy: 'skill-sync' })
   assert.equal(r.ok, true, JSON.stringify(r))
-  assert.equal(r.status, 'pending', '技能卡必须强制待审')
+  assert.equal(r.status, 'pending', '技能卡默认必须待审')
   assert.equal(r.store, 'quarantine')
   assert.match(r.path, /^10-Skills\//, '技能卡目录应为 10-Skills: ' + r.path)
+  setAuditConfig(root, { auditMode: 'all', auditExemptAgents: [], auditExemptKinds: ['skill'] })
+  const r2 = await writeCard(root, { kind: 'skill', title: 'beta', body: '技能正文：另一段足够长的技能说明。', source: 'skill:beta', submittedBy: 'skill-sync' })
+  assert.equal(r2.status, 'approved')
+  assert.equal(r2.store, 'cards')
 })
 
 test('agent 自动沉淀不能产出 skill：模型输出 kind=skill 会被收敛成 knowledge', () => {

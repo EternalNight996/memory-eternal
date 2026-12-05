@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { createApi, API_PREFIX } from '../lib/api.js'
-import { createAgent, spaceDirOf } from '../lib/agent-registry.js'
+import { createAgent, spaceDirOf, ensureHostSpace, listAgents } from '../lib/agent-registry.js'
 import { ensureVault, writeCard, listCards, countCards, search } from '../lib/vault.js'
 import { getDb, dbFileIn, closeAllDb } from '../lib/db.js'
 import { listSpaces, consensusMarkdown } from '../lib/spaces-doc.js'
@@ -96,6 +96,20 @@ test('/spaces 与共识声明：列出主库 + 宿主，含 public/private 计�
   const spaces = listSpaces(vault)
   assert.ok(spaces.length >= 2)
   assert.match(consensusMarkdown(spaces), /memory-eternal/)
+})
+
+test('系统宿主空间：ensureHostSpace 登记 dsh 并建出 dsh.db（进程内沉淀用）', async () => {
+  const home = tmp(); process.env.MEMORY_SPACES_DIR = path.join(home, 'spaces')
+  const vault = path.join(home, 'vault'); await ensureVault(vault)
+  const out = ensureHostSpace(vault, 'dsh')
+  assert.equal(out.ok, true)
+  assert.equal(path.basename(out.root), 'dsh')
+  assert.ok(existsSync(path.join(out.root, 'dsh.db')), 'dsh 空间应建出自己的库')
+  const names = listAgents(vault).map((a) => a.name)
+  assert.ok(names.includes('dsh'), '注册表里要能看到 dsh（共识清单才列得出来）')
+  // 幂等：再调一次不重复登记
+  ensureHostSpace(vault, 'dsh')
+  assert.equal(listAgents(vault).filter((a) => a.name === 'dsh').length, 1)
 })
 
 test('zip 备份还原：导出整空间 → 破坏 → 还原回来', async () => {
