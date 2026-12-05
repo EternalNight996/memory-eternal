@@ -85,15 +85,23 @@ test('tools/list：5 个工具且 schema 合法', async () => {
   })
 })
 
-test('tools/call：stats → capture → recall 真的落库能被召回', async () => {
+test('tools/call：stats → capture → recall 真的落库能被召回（带宿主 key）', async () => {
+  // 宿主空间 P0 起，内容写入必须有身份：HTTP MCP 也要带宿主 key，
+  // 而且这个 key 会被 handleMcpHttp 原样透传给 /api/write（身份不靠自述、不靠 clientInfo）。
+  process.env.MEMORY_SPACES_DIR = path.join(tmpRoot, 'spaces')
+  const { createAgent } = await import('../lib/agent-registry.js')
+  const { ensureVault } = await import('../lib/vault.js')
+  await ensureVault(root)
+  const key = createAgent(root, { name: 'mcp-http' }).key
+  assert.match(key, /^mek_mcp-http_/)
   await withApi(async (url) => {
     const stats = await post(url, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'memory_stats', arguments: {} } })
     assert.equal(stats.body.result.isError, undefined)
     const body = 'HTTP MCP 契约测试：这一段文本用于验证 memory_capture 经 Streamable HTTP 写入后能被立刻召回。'.repeat(4)
-    const cap = await post(url, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'memory_capture', arguments: { text: body, source: 'mcp-http-test' } } })
+    const cap = await post(url, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'memory_capture', arguments: { text: body, source: 'mcp-http-test' } } }, { authorization: 'Bearer ' + key })
     const parsed = JSON.parse(cap.body.result.content[0].text)
     assert.equal(parsed.ok, true, JSON.stringify(parsed))
-    const recall = await post(url, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'memory_recall', arguments: { query: 'HTTP MCP 契约测试' } } })
+    const recall = await post(url, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'memory_recall', arguments: { query: 'HTTP MCP 契约测试' } } }, { authorization: 'Bearer ' + key })
     assert.match(recall.body.result.content[0].text, /检索到|没有与/)
   })
 })

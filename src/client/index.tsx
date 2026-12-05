@@ -65,6 +65,21 @@ const setViewVaultCookie = (name) => {
     document.cookie = VIEW_VAULT_COOKIE + '=' + encodeURIComponent(v) + '; path=/; max-age=' + (v ? 31536000 : 0) + '; SameSite=Lax'
   } catch { /* 非浏览器环境忽略 */ }
 }
+// 宿主空间（P0）：顶部切换器。cookie 只是“面板看哪个空间”——服务端按它选读的库；
+// 宿主自己的写入空间由密钥决定，跟这个 cookie 无关。
+const VIEW_SPACE_COOKIE = 'me_view_space'
+const getViewSpaceCookie = () => {
+  try {
+    const m = new RegExp('(?:^|;\\s*)' + VIEW_SPACE_COOKIE + '=([^;]*)').exec(document.cookie || '')
+    return m ? decodeURIComponent(m[1]) : ''
+  } catch { return '' }
+}
+const setViewSpaceCookie = (name) => {
+  try {
+    const v = String(name || '').trim()
+    document.cookie = VIEW_SPACE_COOKIE + '=' + encodeURIComponent(v) + '; path=/; max-age=' + (v ? 31536000 : 0) + '; SameSite=Lax'
+  } catch { /* 非浏览器环境忽略 */ }
+}
 // ---- 运行位置（本地 / 云端）------------------------------------------------
 // 切换器把 `API` 从相对路径改成云端绝对地址，并给所有请求注入 Authorization。
 // 这样**不用改 200 多处 `fetch(API + '/xxx')`**：调用点拿到的仍是同一个字符串常量语义。
@@ -1657,13 +1672,13 @@ export const ZH = {
   logsScopeLocal: '本地',
   logsScopeCloud: '云端',
   logsTrendTotal: '共 {n} 条',
-  logsTrendAgents: '智能体',
+  logsTrendAgents: '宿主',
   logsTrendActions: '动作',
   logsKeepUnit: '天',
   logsKeepHint: '超期的日志会自动清理（启动时 + 写入时各检查一次）；改这里会立刻按新值清一遍',
   logsKeepSaved: '保留 {n} 天 · 已清 {r} 条',
   logsCleanupNow: '立即清理',
-  logsSearchPlaceholder: '搜索标题 / 智能体 / IP',
+  logsSearchPlaceholder: '搜索标题 / 宿主 / IP',
   logsActionLabel: '分类',
   logsKindLabel: '知识类型',
   logsOpenFail: '打不开（可能已删除/改名）',
@@ -1683,7 +1698,7 @@ export const ZH = {
   logsCleanFail: '清理失败',
   logsColTime: '时间',
   logsColIP: 'IP',
-  logsColAgent: '智能体',
+  logsColAgent: '宿主',
   logsColAction: '动作',
   logsColTitle: '标题',
   // 「操作了哪张卡」：两块日志共用这套列头/兜底文案（详细度一致才不至于一页看得懂、另一页看不懂）
@@ -2257,7 +2272,7 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   coreSuggested: '核心记忆（待审核）',
   reclassify: '重新识别类型',
   reject: '驳回',
-  allAgents: '全部智能体',
+  allAgents: '全部宿主',
   auditSourceConflict: '同步冲突',
   noAuditItems: '暂无审核项目',
   auditBodyFail: '正文读取失败',
@@ -2278,7 +2293,7 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   auditMode: '审核模式',
   auditAll: '全部要审核',
   auditNone: '全部免审',
-  auditExemptAgents: '免审智能体',
+  auditExemptAgents: '免审宿主',
   auditExemptKinds: '免审类型',
   allExempt: '全部免审',
   recycleDays: '回收保留天数',
@@ -2342,9 +2357,51 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   vaultActiveNone: '默认库（不指定）',
   viewVault: '查看库',
   viewVaultDefault: '默认库（跟随当前生效库）',
-  viewVaultHint: '只影响本面板的查看与审核（待审 / 卡片 / 日志 / 健康），不修改默认库，也不改变 Agent 写入的库。',
+  viewVaultHint: '只影响本面板的查看与审核（待审 / 卡片 / 日志 / 健康），不修改默认库，也不改变宿主写入的库。顶栏「空间」是另一套选库方式：两者同时设置时，空间优先。',
   viewVaultChip: '查看中',
   viewVaultReset: '回到默认库',
+  spaceLabel: '空间',
+  spaceAll: '全部（只读）',
+  spacePublic: '公共',
+  spaceAllReadonly: '只读聚合',
+  spaceHint: '只影响本面板看哪个空间：全部 = 只读聚合（不能审批/编辑）。宿主的写入空间由它的密钥决定；面板自己的写入跟随所选空间。',
+  spaceAuditHint: '「全部」视图不能审批：先在左上角切到公共或某个宿主空间。',
+  agentsTitle: '宿主空间',
+  agentsHint: '登记接入本记忆库的程序，各分配一个私有空间。身份只认密钥，卡片署名由密钥决定。',
+  agentNamePh: '宿主名，如 autokill-purge',
+  agentAdd: '登记并取 key',
+  agentAdded: '已登记（key 只显示这一次，先保存）',
+  agentAddFail: '登记失败',
+  agentAddHint: '宿主名会被用作目录名与卡片署名：小写字母/数字/点/下划线/连字符，2–40 位。登记后在对方程序的请求头里加 Authorization: Bearer <key>。',
+  agentKeyOnce: 'key（只显示这一次）',
+  agentKeyHint: '关掉这段就再也拿不到了（库里只存哈希）。丢了就重新发一把，旧 key 立即作废。',
+  agentCopy: '复制',
+  agentCopied: '已复制',
+  agentRevoke: '撤销',
+  agentRevokeConfirm: '撤销 {name} 的密钥？立刻失效，私有空间的数据保留。',
+  agentRevoked: '已撤销',
+  agentRevokeFail: '撤销失败',
+  agentRevokedTag: '已撤销',
+  agentGrantPublic: '可写公共',
+  agentGrantAuto: '私有免审',
+  agentGrantAutoHint: '打开后该宿主写入自己私有空间时直接 approved，不进审核中心。会改变“写卡一律 pending”的约束，按需开启。',
+  agentGrantFail: '改授权失败',
+  agentCards: '卡',
+  agentPending: '待审',
+  agentNone: '还没有登记宿主。上面填个名字就能发 key。',
+  agentLoadFail: '读宿主清单失败',
+  anonLabel: '临时免 token 对接',
+  anonActiveTag: '已开启',
+  anonHint: '为迁移/换环境临时用：开启后本机没有密钥的程序也能写 —— 带 X-Memory-Agent 且名字已登记会写进它自己的空间，不带只能写公共。任意本机程序都能借这个口子写入，迁移完请立刻关闭。',
+  anonOn: '已开启免 token 对接（临时）',
+  anonOff: '已关闭：恢复只认宿主密钥',
+  anonFail: '切换失败',
+  anonChip: '免 token 模式',
+  auditPromote: '提交到公共',
+  authorFilterHint: '按卡片署名筛选（这张卡是谁写的）。「空间」决定看哪个库，两者不是一回事。',
+  spaceAuthorOnly: '本空间只含「{name}」的卡',
+  auditPromoteDone: '已提交 {ok} 张到公共（待审）；{dup} 张公共库已有同内容，跳过',
+  auditPromoteFail: '提交失败',
   vaultSrcEnv: '环境变量 MEMORY_VAULT_DIR',
   vaultSrcProfile: '激活库配置',
   vaultSrcWorkspace: '按项目目录自动命中',
@@ -2553,7 +2610,7 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   configNeedsDsh: '配置编辑需在 DSH 内打开（本页可能只读或有部分缺失）',
   installMcp: '安装 MCP',
   uninstallMcp: '卸载 MCP',
-  uninstallConfirm: '确认卸载该智能体的 MCP？Claude Code/Codex 将无法再调用记忆库。',
+  uninstallConfirm: '确认卸载该宿主的 MCP？Claude Code/Codex 将无法再调用记忆库。',
   presetConfig: '一键推荐配置',
   presetHint: '点击填充对应方案，点保存生效',
   planApplied: '已填入「{plan}」· 点「保存配置」生效',
@@ -3243,13 +3300,13 @@ export const EN = {
   logsScopeLocal: 'Local',
   logsScopeCloud: 'Cloud',
   logsTrendTotal: '{n} entries',
-  logsTrendAgents: 'Agents',
+  logsTrendAgents: 'Hosts',
   logsTrendActions: 'Actions',
   logsKeepUnit: 'd',
   logsKeepHint: 'Expired logs are pruned automatically (on boot and while logging); changing this prunes immediately',
   logsKeepSaved: 'Keeping {n} days · removed {r}',
   logsCleanupNow: 'Prune now',
-  logsSearchPlaceholder: 'Search title / agent / IP',
+  logsSearchPlaceholder: 'Search title / host / IP',
   logsActionLabel: 'Type',
   logsKindLabel: 'Knowledge type',
   logsOpenFail: 'Cannot open (deleted or renamed?)',
@@ -3269,7 +3326,7 @@ export const EN = {
   logsCleanFail: 'Cleanup failed',
   logsColTime: 'Time',
   logsColIP: 'IP',
-  logsColAgent: 'Agent',
+  logsColAgent: 'Host',
   logsColAction: 'Action',
   logsColTitle: 'Title',
   // "Which card did it touch": both log tables share these headers / fallbacks,
@@ -3820,7 +3877,7 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   coreSuggested: 'Core memory (pending review)',
   reclassify: 'Reclassify types',
   reject: 'Reject',
-  allAgents: 'All agents',
+  allAgents: 'All hosts',
   auditSourceConflict: 'Sync conflicts',
   noAuditItems: 'No items to review',
   auditBodyFail: 'Failed to load the card body',
@@ -3841,7 +3898,7 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   auditMode: 'Audit mode',
   auditAll: 'Audit all',
   auditNone: 'Skip all',
-  auditExemptAgents: 'Exempt agents',
+  auditExemptAgents: 'Exempt hosts',
   auditExemptKinds: 'Exempt kinds',
   allExempt: 'Exempt all',
   recycleDays: 'Recycle retention days',
@@ -3905,9 +3962,51 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   vaultActiveNone: 'Default vault (unset)',
   viewVault: 'View vault',
   viewVaultDefault: 'Default (follow effective vault)',
-  viewVaultHint: 'Only affects what this panel reads and reviews (pending, cards, logs, health). It does not change the default vault or where agents write.',
+  viewVaultHint: 'Only affects what this panel reads and reviews (pending, cards, logs, health). The top-bar "Space" is a separate library selector; when both are set, Space wins.',
   viewVaultChip: 'Viewing',
   viewVaultReset: 'Back to default vault',
+  spaceLabel: 'Space',
+  spaceAll: 'All (read-only)',
+  spacePublic: 'Public',
+  spaceAllReadonly: 'read-only aggregate',
+  spaceHint: 'Only changes which space this panel reads: All = read-only aggregate (no approve/edit). Where a host writes is decided by its key; panel writes follow the selected space.',
+  spaceAuditHint: 'Cannot approve in the All view: switch to Public or a host space first.',
+  agentsTitle: 'Host spaces',
+  agentsHint: 'Register programs that use this memory, each gets a private space. Identity comes only from its key.',
+  agentNamePh: 'host name, e.g. autokill-purge',
+  agentAdd: 'Register & get key',
+  agentAdded: 'Registered (key is shown once — save it now)',
+  agentAddFail: 'Register failed',
+  agentAddHint: 'The name is used as directory and card author: lowercase letters/digits/dot/underscore/hyphen, 2–40 chars. The peer must send Authorization: Bearer <key>.',
+  agentKeyOnce: 'key (shown once)',
+  agentKeyHint: 'Once this block is gone the key cannot be recovered (only a hash is stored). Re-issue to replace it; the old key dies immediately.',
+  agentCopy: 'Copy',
+  agentCopied: 'Copied',
+  agentRevoke: 'Revoke',
+  agentRevokeConfirm: 'Revoke the key of {name}? It stops working immediately; its private space is kept.',
+  agentRevoked: 'Revoked',
+  agentRevokeFail: 'Revoke failed',
+  agentRevokedTag: 'revoked',
+  agentGrantPublic: 'public write',
+  agentGrantAuto: 'private auto-approve',
+  agentGrantAutoHint: 'When on, writes into its own private space are approved immediately (no review queue). This relaxes the "all writes are pending" rule — enable deliberately.',
+  agentGrantFail: 'Update grant failed',
+  agentCards: 'cards',
+  agentPending: 'pending',
+  agentNone: 'No hosts registered yet. Type a name above to issue a key.',
+  agentLoadFail: 'Failed to load hosts',
+  anonLabel: 'Temporary token-free access',
+  anonActiveTag: 'ON',
+  anonHint: 'For migrations only: when on, local programs without a key can write — with X-Memory-Agent (registered name) they go to that host space, otherwise public only. Any local process can use this door; turn it off right after migrating.',
+  anonOn: 'Token-free access enabled (temporary)',
+  anonOff: 'Disabled: keys required again',
+  anonFail: 'Toggle failed',
+  anonChip: 'token-free mode',
+  auditPromote: 'Promote to public',
+  authorFilterHint: 'Filter by card author (who wrote it). "Space" picks which library — they are different things.',
+  spaceAuthorOnly: 'This space only holds cards from {name}',
+  auditPromoteDone: 'Promoted {ok} card(s) to public (pending); {dup} already existed',
+  auditPromoteFail: 'Promote failed',
   vaultSrcEnv: 'env MEMORY_VAULT_DIR',
   vaultSrcProfile: 'activeVault profile',
   vaultSrcWorkspace: 'matched by project dir',
@@ -8065,6 +8164,11 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
   const [dataVer, setDataVer] = useState(0)
   // issue #67：当前面板查看的库（profile 名，空 = 默认库）
   const [viewVault, setViewVaultState] = useState(() => getViewVaultCookie())
+  // 宿主空间（P0）：当前面板看哪个空间（'' = 公共；'all' = 只读聚合；其它 = 宿主名）
+  const [viewSpace, setViewSpaceState] = useState(() => getViewSpaceCookie())
+  const [spaceList, setSpaceList] = useState([])
+  // 免 token 模式必须在顶栏一眼可见：它等于临时关掉了身份校验，不能让人忘了它还开着
+  const [anonMode, setAnonMode] = useState(false)
   const bump = useCallback(() => setDataVer((v) => v + 1), [])
   // 卡片类型索引：**跟随当前 kind 上下文** —— 切到「技能」只看技能类型、切到知识/项目/教训等看知识类型、
   // 「全部」两类混排。两类各缓存一份（模块级 TYPE_CACHE，跨组件挂载保留），切 kind 时先用缓存立即渲染、
@@ -8257,6 +8361,42 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
     loadAll()
     bump()
   }, [loadAll, bump])
+
+  // 切空间：只写 cookie + 重拉（不重启、不改任何配置）。
+  // 为什么要重拉全部：卡片/待审/统计/日志/图谱各自缓存，只刷一个会看到“半切换”的界面。
+  const applyViewSpace = useCallback((name) => {
+    const next = String(name || '').trim()
+    setViewSpaceCookie(next)
+    setViewSpaceState(next)
+    loadAll()
+    bump()
+  }, [loadAll, bump])
+
+  // 宿主登记/撤销后让顶栏下拉与数据一起刷新（不用手动刷新页面）
+  useEffect(() => {
+    const onAgents = () => { bump(); }
+    try { window.addEventListener('me-agents-changed', onAgents) } catch { /* 非浏览器 */ }
+    return () => { try { window.removeEventListener('me-agents-changed', onAgents) } catch { /* 忽略 */ } }
+  }, [bump])
+
+  // 空间清单：/agents 只有业主能读（宿主带 key 调会 403，这里静默降级成只有公共/全部）。
+  // 跟随 dataVer 重取：新登记宿主后不用刷新页面就能出现在下拉里。
+  useEffect(() => {
+    let alive = true
+    fetch(`${API}/agents`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!alive) return
+        const list = Array.isArray(d && d.agents) ? d.agents : []
+        setSpaceList(list.filter((a) => !a.revokedAt).map((a) => ({ space: a.name, cards: Number(a.cards) || 0 })))
+      })
+      .catch(() => { /* 旧服务端没有 /agents：只用公共/全部 */ })
+    fetch(`${API}/anon`)
+      .then((r) => r.json())
+      .then((d) => { if (alive) setAnonMode(!!(d && d.ok && d.enabled)) })
+      .catch(() => { /* 旧服务端没有 /anon */ })
+    return () => { alive = false }
+  }, [dataVer])
 
   // 删除单张记忆卡（卡片行按钮 / 卡片阅读器）
   const deleteMemory = async (path) => {
@@ -8543,6 +8683,25 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
     loadCards('all', '', 'all', { tag: '' })
   }
 
+  // 「署名」筛选控件（原先内联在筛选区里；抽出来是为了让筛选区保持三栏的紧凑结构）。
+  // 维度说明：空间 = 看哪个库；署名 = 卡是谁写的。某个宿主自己的空间里署名恒定，换成说明 chip。
+  const inHostSpace = !!viewSpace && viewSpace !== 'public' && viewSpace !== 'all'
+  const authorFilterEl = inHostSpace ? (
+    <span className="mc-chip" title={t('authorFilterHint')}>
+      ✍️ {t('spaceAuthorOnly').replace('{name}', viewSpace)}
+    </span>
+  ) : (
+    <select
+      value={agentFilter}
+      onChange={(e) => setAgentFilter(e.target.value)}
+      title={t('authorFilterHint')}
+      style={{ fontSize: 12, padding: '4px 8px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-1, #fff)', color: 'inherit', border: '1px solid var(--dsw-alias-border-l2, #d1d5db)' }}
+    >
+      <option value="all">✍️ {t('allAgents')}</option>
+      {agentOptions(cardAgents).map((a) => <option key={a} value={a}>{a}</option>)}
+    </select>
+  )
+
   const uiZoom = uiScale === 'large' ? 1.15 : uiScale === 'compact' ? 0.92 : 1.06
   return (
     <div
@@ -8577,6 +8736,39 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
               <UiModeSwitch mode={mode} onSwitch={onSwitchUiMode} lang={lang} hint={t('uiModeHint')} />
             </span>
           )}
+          {/* 宿主空间切换器（业主指定的位置：顶栏）：全部 / 公共 / 各宿主空间。
+              切的是“面板看哪个空间”，不重启、不改配置；「全部」是只读聚合（服务端也会拒绝写）。 */}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8, flex: 'none' }} title={t('spaceHint')}>
+            <span style={{ fontSize: 11, opacity: 0.62 }}>{t('spaceLabel')}</span>
+            <select
+              value={viewSpace || 'public'}
+              onChange={(e) => applyViewSpace(e.target.value)}
+              aria-label={t('spaceLabel')}
+              style={{
+                fontSize: 11.5, fontWeight: 600, padding: '3px 8px', borderRadius: 999,
+                border: '1px solid var(--dsw-alias-border-l1, #e5e7eb)',
+                background: 'var(--dsw-alias-bg-l0, #fff)', color: 'inherit', outline: 'none', cursor: 'pointer', maxWidth: 180,
+              }}
+            >
+              <option value="all">{t('spaceAll')}</option>
+              <option value="public">{t('spacePublic')}</option>
+              {spaceList.map((a) => (
+                <option key={a.space} value={a.space}>{a.space + (a.cards ? ' (' + a.cards + ')' : '')}</option>
+              ))}
+            </select>
+            {(viewSpace || 'public') === 'all' ? (
+              <span style={{ fontSize: 10.5, opacity: 0.6 }}>{t('spaceAllReadonly')}</span>
+            ) : null}
+          </span>
+          {/* 免 token 模式：顶栏红标。这不是“功能开关”，是安全边界临时失效的提醒 */}
+          {anonMode ? (
+            <span
+              title={t('anonHint')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 8, padding: '2px 9px', borderRadius: 999, background: 'rgba(239,68,68,.14)', color: '#ef4444', fontSize: 11, fontWeight: 700, flex: 'none' }}
+            >
+              ⚠ {t('anonChip')}
+            </span>
+          ) : null}
           {/* issue #67：看的是哪个库必须一眼可见；否则用户会以为「项目库的卡丢了」 */}
           {viewVault ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8, padding: '2px 9px', borderRadius: 999, background: 'rgba(139,92,246,.14)', color: '#8b5cf6', fontSize: 11.5, fontWeight: 600 }} title={t('viewVaultHint')}>
@@ -9216,10 +9408,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
             <div className="mc-chip-group">
               <span className="mc-chip-group-label">{t('chipGroupFilter')}</span>
               <button type="button" className={`mc-chip${onlyPinned ? ' active' : ''}`} onClick={() => setOnlyPinned((v) => !v)}>{t('pinnedOnly')}<span className="mc-chip-n">{pinned.size}</span></button>
-              <select value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} style={{ fontSize: 12, padding: '4px 8px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-1, #fff)', color: 'inherit', border: '1px solid var(--dsw-alias-border-l2, #d1d5db)' }}>
-                <option value="all">🤖 {t('allAgents')}</option>
-                {agentOptions(cardAgents).map((a) => <option key={a} value={a}>{a}</option>)}
-              </select>
+              {authorFilterEl}
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ fontSize: 12, padding: '4px 8px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-1, #fff)', color: 'inherit', border: '1px solid var(--dsw-alias-border-l2, #d1d5db)' }}>
                 <option value="all">{t('allStatus')}</option>
                 <option value="approved">{t('statusApproved')}</option>
@@ -9351,7 +9540,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
           {visited.has('stats') && <LibraryAdmin t={t} tab="stats" onReload={() => loadAll()} version={dataVer} onOpenCard={openCard} />}
         </div>
         <div style={{ display: view === 'audit' ? 'contents' : 'none' }}>
-          {visited.has('audit') && <AuditPanel t={t} onReload={() => { loadAll(); bump() }} version={dataVer} />}
+          {visited.has('audit') && <AuditPanel t={t} onReload={() => { loadAll(); bump() }} version={dataVer} spaceAll={(viewSpace || 'public') === 'all'} spaceName={viewSpace || 'public'} onPickSpace={applyViewSpace} />}
         </div>
         <div style={{ display: view === 'optimize' ? 'contents' : 'none' }}>
           {visited.has('optimize') && <RecoverPanel t={t} onReload={() => { loadAll(); bump() }} version={dataVer} />}
@@ -10647,6 +10836,141 @@ function EmbeddingPanel({ t, hidden }) {
   )
 }
 
+// 宿主（agent）管理：登记 / 发 key / 撤销 / 授权。
+//
+// 为什么放在设置页而不是新开一个页签：宿主空间是“记忆库怎么用”的一部分，
+// 用户改完 vaultDir 顺手就能看到有哪些宿主、各自占了多少卡。
+// key 只在登记的那一刻返回一次 —— 界面必须把这句话说清楚，否则用户关掉弹窗就永久丢了。
+function AgentsAdmin({ t, notify }) {
+  const [rows, setRows] = useState([])
+  const [name, setName] = useState('')
+  const [pub, setPub] = useState(false)
+  const [auto, setAuto] = useState(false)
+  const [busy, setBusy] = useState('')
+  const [issued, setIssued] = useState(null)   // { name, key }
+  const [err, setErr] = useState('')
+  const [anon, setAnon] = useState(null)       // { enabled, since }
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch(`${API}/agents`).then((x) => x.json())
+      if (r && r.ok) { setRows(r.agents || []); setErr('') } else setErr((r && r.error) || 'HTTP')
+    } catch (e) { setErr(String((e && e.message) || e)) }
+    try {
+      const a = await fetch(`${API}/anon`).then((x) => x.json())
+      if (a && a.ok) setAnon({ enabled: a.enabled === true, since: a.since || '' })
+    } catch { /* 旧服务端没有这个接口 */ }
+  }, [])
+  const toggleAnon = async (next) => {
+    setBusy('anon')
+    try {
+      const r = await fetch(`${API}/anon`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: next }) }).then((x) => x.json()).catch(() => null)
+      if (r && r.ok) {
+        setAnon({ enabled: r.enabled === true, since: r.since || '' })
+        notify && notify(r.enabled ? t('anonOn') : t('anonOff'), true)
+        try { window.dispatchEvent(new CustomEvent('me-agents-changed')) } catch { /* 非浏览器 */ }
+      } else notify && notify((r && (r.hint || r.error)) || t('anonFail'), false)
+    } finally { setBusy('') }
+  }
+  useEffect(() => { load() }, [load])
+  const add = async () => {
+    const n = name.trim().toLowerCase()
+    if (!n) return
+    setBusy('add')
+    try {
+      const r = await fetch(`${API}/agents`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n, grants: { publicWrite: pub, privateAutoApprove: auto } }) }).then((x) => x.json()).catch(() => null)
+      if (r && r.ok) {
+        setIssued({ name: r.name, key: r.key })
+        setName(''); setPub(false); setAuto(false)
+        notify && notify(t('agentAdded'), true)
+        try { window.dispatchEvent(new CustomEvent('me-agents-changed')) } catch { /* 非浏览器 */ }
+        await load()
+      } else notify && notify((r && (r.hint || r.error)) || t('agentAddFail'), false)
+    } finally { setBusy('') }
+  }
+  const revoke = async (r2) => {
+    if (!window.confirm(t('agentRevokeConfirm').replace('{name}', r2.name))) return
+    setBusy('revoke:' + r2.name)
+    try {
+      const r = await fetch(`${API}/agents?name=${encodeURIComponent(r2.name)}`, { method: 'DELETE' }).then((x) => x.json()).catch(() => null)
+      if (r && r.ok) { notify && notify(t('agentRevoked'), true); if (issued && issued.name === r2.name) setIssued(null); try { window.dispatchEvent(new CustomEvent('me-agents-changed')) } catch { /* 非浏览器 */ } await load() }
+      else notify && notify((r && (r.hint || r.error)) || t('agentRevokeFail'), false)
+    } finally { setBusy('') }
+  }
+  const grant = async (r2, patch) => {
+    setBusy('grant:' + r2.name)
+    try {
+      const r = await fetch(`${API}/agents/grant`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: r2.name, grants: patch }) }).then((x) => x.json()).catch(() => null)
+      if (r && r.ok) await load()
+      else notify && notify((r && (r.hint || r.error)) || t('agentGrantFail'), false)
+    } finally { setBusy('') }
+  }
+  const copyKey = async () => {
+    try { await navigator.clipboard.writeText(issued.key); notify && notify(t('agentCopied'), true) } catch { /* 无剪贴板权限时手动选 */ }
+  }
+  const field = { padding: '7px 9px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l2, #d1d5db)', background: 'var(--dsw-alias-bg-layer-1, #fff)', color: 'inherit', fontSize: 12 }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {err ? <div style={{ fontSize: 12, color: '#ef4444' }}>{t('agentLoadFail')}：{err}</div> : null}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('agentNamePh')} style={{ ...field, minWidth: 180 }} />
+        <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <input type="checkbox" checked={pub} onChange={(e) => setPub(e.target.checked)} /> {t('agentGrantPublic')}
+        </label>
+        <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5 }} title={t('agentGrantAutoHint')}>
+          <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> {t('agentGrantAuto')}
+        </label>
+        <button type="button" className="mc-btn" disabled={!name.trim() || !!busy} onClick={add}>{busy === 'add' ? '…' : t('agentAdd')}</button>
+      </div>
+      <div className="mc-field-hint" style={{ lineHeight: 1.7 }}>{t('agentAddHint')}</div>
+      {/* 临时免 token：业主担心换环境/迁移时 token 丢，给一个显式可关的过渡开关 */}
+      <div className="mc-card" style={{ padding: '10px 12px', border: anon && anon.enabled ? '1px solid rgba(239,68,68,.45)' : '1px solid var(--dsw-alias-border-l1,#e5e7eb)', background: anon && anon.enabled ? 'rgba(239,68,68,.07)' : 'transparent' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 600 }}>
+          <input type="checkbox" checked={!!(anon && anon.enabled)} disabled={!!busy} onChange={(e) => toggleAnon(e.target.checked)} />
+          {t('anonLabel')}
+          {anon && anon.enabled ? <span style={{ color: '#ef4444', fontSize: 11.5 }}>{t('anonActiveTag')}</span> : null}
+        </label>
+        <div className="mc-field-hint" style={{ marginTop: 6, lineHeight: 1.7 }}>{t('anonHint')}</div>
+      </div>
+      {issued ? (
+        <div className="mc-card" style={{ padding: '10px 12px', border: '1px solid rgba(16,185,129,.35)', background: 'rgba(16,185,129,.07)' }}>
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>🔑 {issued.name} · {t('agentKeyOnce')}</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input readOnly value={issued.key} style={{ ...field, flex: 1, fontFamily: 'ui-monospace, monospace', fontSize: 11.5 }} onFocus={(e) => e.target.select()} />
+            <button type="button" className="mc-btn" onClick={copyKey}>{t('agentCopy')}</button>
+          </div>
+          <div className="mc-field-hint" style={{ marginTop: 6 }}>{t('agentKeyHint')}</div>
+        </div>
+      ) : null}
+      {rows.length ? (
+        <div className="mc-card" style={{ display: 'flex', flexDirection: 'column' }}>
+          {rows.map((r2) => {
+            const g = r2.grants || {}
+            return (
+              <div key={r2.name} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 10px', borderBottom: '1px solid var(--dsw-alias-border-l1, #eef0f3)' }}>
+                <b style={{ fontSize: 12.5, minWidth: 120 }}>{r2.name}</b>
+                {r2.revokedAt ? <span style={{ fontSize: 11, color: '#ef4444' }}>{t('agentRevokedTag')}</span> : null}
+                <span style={{ fontSize: 11.5, opacity: 0.72 }}>
+                  {t('agentCards')} {r2.cards || 0} · {t('agentPending')} {r2.pending || 0} · {r2.sizeMB || 0}MB
+                </span>
+                <label style={{ fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <input type="checkbox" checked={g.publicWrite === true} disabled={!!r2.revokedAt || !!busy} onChange={(e) => grant(r2, { publicWrite: e.target.checked })} /> {t('agentGrantPublic')}
+                </label>
+                <label style={{ fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title={t('agentGrantAutoHint')}>
+                  <input type="checkbox" checked={g.privateAutoApprove === true} disabled={!!r2.revokedAt || !!busy} onChange={(e) => grant(r2, { privateAutoApprove: e.target.checked })} /> {t('agentGrantAuto')}
+                </label>
+                <div style={{ flex: 1 }} />
+                {!r2.revokedAt ? (
+                  <button type="button" className="mc-btn" disabled={!!busy} onClick={() => revoke(r2)}>{busy === 'revoke:' + r2.name ? '…' : t('agentRevoke')}</button>
+                ) : null}
+              </div>
+            )
+          })}
+        </div>
+      ) : <div className="mc-field-hint">{t('agentNone')}</div>}
+    </div>
+  )
+}
+
 function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChange }) {
   // 弹窗形态：分页导航（保留 5 个分类，第 5 个是「实验性」）
   // 切库会重挂载外层：回到切库前那一页（通常是「实验性」），不要跳回「通用」。
@@ -11409,6 +11733,8 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
     // 垃圾清理先放「实验性」页：批量归档/删除还是新能力，等跑一段时间稳定了再下放到「记忆」页。
     'sec-junk': 'experimental',
     'sec-cost': 'advanced', 'sec-audit': 'advanced',
+    // 宿主空间：记忆库怎么用的一部分，跟「多库/召回」同页
+    'sec-agents': 'memory',
     'sec-service': 'service',
     'sec-cloud': 'experimental',
     // Agent MCP 挂载：默认不挂载，必须人工选目标（多个库并存时最容易串味的地方）
@@ -13007,6 +13333,10 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
                 <F k="recallEmbedding" label={t('recallEmbedding')} wide />
               </div>
             </CfgSection>
+            {/* 宿主空间：登记 / 发 key / 授权（P1） */}
+            <CfgSection {...secProps('sec-agents')} id="sec-agents" icon="🧩" title={t('agentsTitle')} sub={t('agentsHint')}>
+              <AgentsAdmin t={t} notify={notify} />
+            </CfgSection>
             {/* 语义召回（可选）：标题右侧就是「部署方式」下拉，一个面板一条流程走完 */}
             <EmbeddingPanel t={t} hidden={PAGE_OF['sec-embed'] !== page} />
             {/* 核心记忆（前置强制注入） */}
@@ -14575,7 +14905,7 @@ function SyncHealthCard({ t, notify }) {
 }
 
 /** 审核中心：待审核/驳回卡清单 + 筛选（日期/类型/智能体/全选）+ 批准/驳回。 */
-function AuditPanel({ t, onReload, version }) {
+function AuditPanel({ t, onReload, version, spaceAll, spaceName, onPickSpace }) {
   const [pending, setPending] = useState([])
   const [rejected, setRejected] = useState([])
   const [kindF, setKindF] = useState('all')
@@ -14592,6 +14922,27 @@ function AuditPanel({ t, onReload, version }) {
   const [loadErr, setLoadErr] = useState('')
   const notify = (msg, ok = true) => { setToast({ msg, ok }); setTimeout(() => setToast(null), 3000) }
   const agents = [...new Set([...pending, ...rejected].map((c) => c.submittedBy).filter(Boolean))]
+  // 私有空间 → 公共：把选中的卡提交到公共空间（进待审）。业主专属动作，宿主不能自己 promote。
+  const promoteSel = async () => {
+    const paths = [...sel]
+    if (!paths.length || !spaceName || spaceName === 'public') return
+    setBusy('promote')
+    let ok = 0, dup = 0, bad = 0
+    let lastErr = ''
+    try {
+      for (const p of paths) {
+        const r = await fetch(`${API}/promote`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ space: spaceName, path: p }),
+        }).then((x) => x.json()).catch(() => null)
+        if (r && r.ok) { if (r.action === 'exists') dup++; else ok++ } else { bad++; lastErr = (r && (r.hint || r.error)) || '' }
+      }
+      if (bad) notify(t('auditPromoteFail') + (lastErr ? '：' + lastErr : ''), false)
+      else notify(t('auditPromoteDone').replace('{ok}', String(ok)).replace('{dup}', String(dup)), true)
+      setSel(new Set())
+      onReload && onReload()
+    } finally { setBusy('') }
+  }
   const load = useCallback(async () => {
     try {
       const r = await fetch(`${API}/audit/list`).then((x) => x.json())
@@ -14730,6 +15081,17 @@ function AuditPanel({ t, onReload, version }) {
           <span className="mc-v5-pagecount">{pending.length} 张</span>
           <span className="mc-v5-audit-trust">🛡 {t('auditUndo')}</span>
         </div>
+        {/* 「全部」是只读聚合：审批必须先切到具体空间，否则服务端会 403（SPACE_READ_ONLY）。
+            这里提前说清楚，并给一键切回公共空间。 */}
+        {spaceAll && (
+          <div className="mc-card" style={{ marginBottom: 10, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, border: '1px solid rgba(245,158,11,.35)', background: 'rgba(245,158,11,.08)' }}>
+            <span style={{ fontSize: 15 }}>👁</span>
+            <span style={{ flex: 1, fontSize: 12, lineHeight: 1.6 }}>{t('spaceAuditHint')}</span>
+            {onPickSpace && (
+              <button type="button" className="mc-btn" onClick={() => onPickSpace('public')} style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{t('spacePublic')}</button>
+            )}
+          </div>
+        )}
         {/* 列表拉取失败：说清是「没拉到」而不是「真的没有待审卡」，并给重试 */}
         {loadErr && <div style={{ marginBottom: space(3) }}><ErrorBar error={t('error') + '：' + loadErr} onRetry={() => load()} retryText={t('retry')} /></div>}
         <div className="me-audit">
@@ -14745,7 +15107,7 @@ function AuditPanel({ t, onReload, version }) {
                 style={{ flex: '1 1 220px', minWidth: 160, padding: '5px 9px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-1, #fff)', color: 'inherit', border: '1px solid var(--dsw-alias-border-l2, #d1d5db)', fontSize: 12 }}
               />
               {search && <button type="button" className="mc-btn" style={{ padding: '2px 8px' }} onClick={() => { setSearch(''); clearSel(); setPreviewPath(null) }} title={t('clearFilter')}>✕</button>}
-              <select value={agentF} onChange={(e) => { setAgentF(e.target.value); clearSel() }} style={{ fontSize: 12, padding: '4px 8px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-1, #fff)', color: 'inherit', border: '1px solid var(--dsw-alias-border-l2, #d1d5db)' }}>
+              <select value={agentF} title={t('authorFilterHint')} onChange={(e) => { setAgentF(e.target.value); clearSel() }} style={{ fontSize: 12, padding: '4px 8px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-1, #fff)', color: 'inherit', border: '1px solid var(--dsw-alias-border-l2, #d1d5db)' }}>
                 <option value="all">{t('allAgents')}</option>
                 {agentOptions(agents).map((a) => <option key={a} value={a}>{a}</option>)}
               </select>
@@ -14785,6 +15147,9 @@ function AuditPanel({ t, onReload, version }) {
               {tab === 'pending'
                 ? <Btn variant="danger" size="sm" disabled={!toggled.length || !!busy} onClick={() => applyStatus('rejected')}>✕ {t('reject')}</Btn>
                 : <Btn variant="danger" size="sm" disabled={!toggled.length || !!busy} onClick={() => { if (window.confirm(t('recycleDeleteConfirm'))) applyStatus('delete') }}>{t('restoreDelete')}</Btn>}
+              {spaceName && spaceName !== 'public' && (
+                <Btn variant="secondary" size="sm" disabled={!toggled.length || !!busy} onClick={promoteSel}>{t('auditPromote')}</Btn>
+              )}
               {toggled.length > 0 && <Btn variant="ghost" size="sm" onClick={clearSel}>{t('auditClearSelection')}</Btn>}
             </div>
             {items.length ? (

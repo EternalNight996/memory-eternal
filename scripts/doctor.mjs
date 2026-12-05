@@ -78,9 +78,43 @@ try {
       info('云端库: ' + (d.connect.vaults || []).map((x) => x.name + '(' + x.cards + ')').join(', '))
     } else fail('授权失败 ' + r.status + ' ' + (d.code || '') + ' ' + (d.error || ''))
   }
-} catch (e) { fail('读配置失败: ' + e.message) }
+} catch (e) {
+  // 没有配置文件 = 还没启用云端（本地私有模式），不是故障。
+  // 以前这里直接打红，用户每次跑 doctor 都以为“哪里坏了”。
+  if (/ENOENT/.test(String(e && e.message || ''))) info('未启用云端（本地模式，无 cloud-conn 配置）')
+  else fail('读配置失败: ' + e.message)
+}
 
-console.log('════ 5. MCP 挂载路径 ════')
+console.log('════ 5. 宿主空间 ════')
+if (live) {
+  try {
+    const d = await fetch('http://127.0.0.1:' + live.port + '/memory-eternal/api/agents', { signal: AbortSignal.timeout(6000) }).then((r) => r.json())
+    const rows = Array.isArray(d.agents) ? d.agents : []
+    if (!rows.length) info('还没有登记宿主（dsh-memory agent add <名字>）')
+    for (const a of rows) {
+      info(String(a.name).padEnd(18) + (a.revokedAt ? '[已撤销] ' : '') +
+        '卡 ' + (a.cards || 0) + '  待审 ' + (a.pending || 0) + '  ' + (a.sizeMB || 0) + 'MB  ' +
+        '公共写=' + (a.grants && a.grants.publicWrite ? '是' : '否') +
+        '  私有免审=' + (a.grants && a.grants.privateAutoApprove ? '是' : '否'))
+    }
+    // 有登记但空间库不存在 = 登记了没写过（正常）；建过库却没备份才是要提醒的事
+    const missing = rows.filter((a) => !a.revokedAt && a.exists === false)
+    if (missing.length) info('未写过任何卡的空间: ' + missing.map((a) => a.name).join(', '))
+    // 免 token 模式是安全边界临时关闭 —— 自检必须显式说出来，不能让人忘了它还开着
+    try {
+      const an = await fetch('http://127.0.0.1:' + live.port + '/memory-eternal/api/anon', { signal: AbortSignal.timeout(4000) }).then((r) => r.json())
+      if (an && an.enabled) {
+        fail('免 token 对接已开启（临时）：本机无密钥也可写入 → 迁移完请在面板关掉')
+        info('开启时间：' + (an.since || '未知'))
+      } else pass('身份校验正常（无 key 写入会被拒）')
+    } catch { /* 旧服务端没有 /anon */ }
+    pass('空间清单读取正常（' + rows.length + ' 个）')
+  } catch (e) { fail('查询失败: ' + e.message) }
+} else {
+  info('实例未运行，跳过')
+}
+
+console.log('════ 6. MCP 挂载路径 ════')
 if (live) {
   try {
     const d = await fetch('http://127.0.0.1:' + live.port + '/memory-eternal/api/setup-status', { signal: AbortSignal.timeout(6000) }).then((r) => r.json())

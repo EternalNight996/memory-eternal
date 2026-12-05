@@ -26,6 +26,7 @@
 //   MEMORY_ETERNAL_SKIP_AUTO=1   setup 时不动外部配置
 
 import path from 'node:path'
+import { dbFileIn } from '../lib/db.js'
 import process from 'node:process'
 
 const argv = process.argv.slice(2)
@@ -408,7 +409,7 @@ const { url } = await ensureWebServer({ port, vaultRoot: wantRoot })
         if (!plan.ok) { console.error('不能恢复：' + plan.error); if (plan.code === 'DB_HEALTHY') console.error('  （确认要覆盖可写库：加 --force）'); process.exitCode = 1; return }
         console.log('备份：' + plan.from)
         console.log('备份里的卡片数：' + (plan.cards >= 0 ? plan.cards : '（读不出，可能不是本插件的库）'))
-        console.log('当前库：' + root + '\\memory-eternal.db')
+        console.log('当前库：' + path.join(root, dbFileIn(root)))
         if (live.length) {
           console.log('⚠ 检测到常驻看门狗还活着（pid ' + live.map((w) => w.pid).join(', ') + '）—— 恢复前应先：dsh-memory stop --port 7999（或完全退出 DSH）')
           if (!has('--force')) { console.error('为避免边写边换，已中止。确认可强做：加 --force'); process.exitCode = 1; return }
@@ -638,6 +639,68 @@ MCP 侧只提供只读的 memory_audit_list —— 批准/驳回必须由人显�
       startWatchdog({ port, interval, maxRestart, vaultRoot, autoStart })
       return
     }
+    case 'agent': {
+      // 宿主登记（宿主空间 P0）：给每个接入本记忆库的程序发一把 key。
+      // 为什么 CLI 也要有：面板还没做「宿主」管理页时，业主得有个不依赖浏览器的方式发 key。
+      const sub = String(argv[1] || '').trim()
+      const { listAgents, createAgent, revokeAgent, updateAgentGrants } = await import('../lib/agent-registry.js')
+      const { defaultVaultDir } = await import('../lib/capture-run.js')
+      const root = path.resolve(argOf('--vault') || defaultVaultDir())
+      // positional() 从 argv[1] 开始，所以 [0] 是子命令（add/rm/grant），宿主名在 [1]
+      const name = String(positional()[1] || '').trim()
+      const publicFlag = has('--public')
+      const autoFlag = has('--auto-approve')
+      if (sub === 'ls' || !sub) {
+        const rows = listAgents(root)
+        if (!rows.length) {
+          console.log('还没有登记任何宿主。用法：dsh-memory agent add <名字> [--public] [--auto-approve]')
+          return
+        }
+        console.log('宿主（公共库：' + root + '）')
+        for (const a of rows) {
+          const g = a.grants || {}
+          console.log('  ' + a.name.padEnd(18) + (a.revokedAt ? ' [已撤销]' : '') +
+            '  公共写=' + (g.publicWrite ? '是' : '否') +
+            '  私有免审=' + (g.privateAutoApprove ? '是' : '否') +
+            '  上次使用=' + (a.lastSeenAt || '从未'))
+        }
+        return
+      }
+      if (sub === 'add') {
+        if (!name) { console.error('用法：dsh-memory agent add <名字> [--public] [--auto-approve]'); process.exitCode = 1; return }
+        const r = createAgent(root, { name, grants: { publicWrite: publicFlag, privateAutoApprove: autoFlag } })
+        if (!r.ok) { console.error('✗ 登记失败：' + (r.code || r.error || '')); process.exitCode = 1; return }
+        console.log('✓ 已登记宿主：' + r.name)
+        console.log('  私有空间：' + r.spaceDir)
+        console.log('  授权：公共写=' + (r.grants.publicWrite ? '是' : '否') + '  私有免审=' + (r.grants.privateAutoApprove ? '是' : '否'))
+        console.log('')
+        console.log('  key（只显示这一次，立刻存到对方配置里）：')
+        console.log('  ' + r.key)
+        console.log('')
+        console.log('  对方用法：Authorization: Bearer <key>，写入默认进它自己的私有空间。')
+        return
+      }
+      if (sub === 'rm') {
+        if (!name) { console.error('用法：dsh-memory agent rm <名字>'); process.exitCode = 1; return }
+        const r = revokeAgent(root, name)
+        if (!r.ok) { console.error('✗ 撤销失败：' + (r.code || '')); process.exitCode = 1; return }
+        console.log('✓ 已撤销 ' + name + '（key 立即失效，私有空间数据保留）')
+        return
+      }
+      if (sub === 'grant') {
+        if (!name) { console.error('用法：dsh-memory agent grant <名字> [--public] [--auto-approve]'); process.exitCode = 1; return }
+        const r = updateAgentGrants(root, name, {
+          publicWrite: has('--public') ? true : (has('--no-public') ? false : undefined),
+          privateAutoApprove: has('--auto-approve') ? true : (has('--no-auto-approve') ? false : undefined),
+        })
+        if (!r.ok) { console.error('✗ 改授权失败：' + (r.code || '')); process.exitCode = 1; return }
+        console.log('✓ 已更新 ' + name + '：公共写=' + (r.grants.publicWrite ? '是' : '否') + '  私有免审=' + (r.grants.privateAutoApprove ? '是' : '否'))
+        return
+      }
+      console.error('用法：dsh-memory agent <ls|add|rm|grant> [名字] [--public] [--auto-approve]')
+      process.exitCode = 1
+      return
+    }
     case 'setup': {
       const { runSetup } = await import('../lib/setup.js')
       const only = []
@@ -729,7 +792,7 @@ MCP 侧只提供只读的 memory_audit_list —— 批准/驳回必须由人显�
         }
         const dirArg = argOf('--dir')
         const root = dirArg ? path.resolve(dirArg) : path.join(home, 'memory-vault-' + name)
-        const dbFile = path.join(root, 'memory-eternal.db')
+        const dbFile = path.join(root, dbFileIn(root))
         const existed = fs.existsSync(dbFile)
         const { ensureVault } = await import('../lib/vault.js')
         await ensureVault(root)
@@ -752,7 +815,7 @@ MCP 侧只提供只读的 memory_audit_list —— 批准/驳回必须由人显�
         for (const d of entries) {
           if (!d.isDirectory() || !/^memory-vault/.test(d.name)) continue
           const dir = path.join(home, d.name)
-          const dbFile = path.join(dir, 'memory-eternal.db')
+          const dbFile = path.join(dir, dbFileIn(dir))
           let cards = -1
           let sizeMB = 0
           try {

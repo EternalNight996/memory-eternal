@@ -72,9 +72,13 @@ step('构建产物完整性', () => {
     // 注意：极简版已拆成独立 chunk（web/minimal.js），所以 app.js 里不该再有 MinimalLibrary、
     // 但必须有「按需加载 /minimal.js」的入口标记；极简版的符号去 minimal.js 里查。
     [app, ['LOCAL_ONLY', 'isCloudUsable', 'hasCloudCred', 'bootstrapCloudMode', 'syncConnFromServer',
-      'me-ui-mode', '/minimal.js', '__MX_Minimal']],
+      'me-ui-mode', '/minimal.js', '__MX_Minimal',
+      // 宿主空间（P0）：顶部切换器 + 空间 cookie 必须真的进产物
+      'me_view_space', 'spaceLabel', 'applyViewSpace',
+      // P1：宿主管理区块 + 审核页「提交到公共」必须真的进产物
+      'AgentsAdmin', 'auditPromote']],
     [min, ['MinimalLibrary', 'mx-root', 'mx-segbtn', 'UiModeSwitch', 'mx-cards']],
-    [cli, ['LOCAL_ONLY', 'isCloudUsable', 'bootstrapCloudMode']],
+    [cli, ['LOCAL_ONLY', 'isCloudUsable', 'bootstrapCloudMode', 'me_view_space', 'spaceLabel']],
   ]) {
     if (!existsSync(file)) throw new Error('缺产物: ' + file)
     const src = readFileSync(file, 'utf8')
@@ -137,6 +141,17 @@ step('发版自审（audit-release）', () => {
   return m ? 'error ' + m[1] + ' / warn ' + m[2] : 'ok'
 })
 
+// ── 4d. 可执行错误契约（宿主自纠的唯一强制件）──────────────
+// 每个错误码必须自带 hint + example：否则宿主只知道"错了"，下一次还是错。
+// 这条门禁防的是「以后新增错误码只写一句 error」的退化。
+step('可执行错误契约（每个错误码都有 hint + example）', () => {
+  const code = "import('./lib/agent-errors.js').then((m)=>{const bad=[];const all=Object.entries(m.FAIL_CODES);for(const [k,v] of all){if(!v.hint||!v.example)bad.push(k)};console.log(bad.length?'BAD '+bad.join(','):'ok '+all.length)}).catch((e)=>{console.log('ERR '+e.message)})"
+  const r = sh(process.execPath, ['-e', code])
+  const out = ((r.stdout || '') + (r.stderr || '')).trim()
+  if (!/^ok \d+/.test(out)) throw new Error(out.slice(0, 400) || '拿不到错误码清单')
+  return out.slice(3) + ' 个错误码'
+})
+
 // ── 5. 测试套件 ────────────────────────────────────────────
 if (!quick) {
   step('测试套件', () => {
@@ -163,13 +178,20 @@ const smoke = await (async () => {
   const { spawn } = await import('node:child_process')
   const PORT = 7907
   const vaultDir = path.join(os.homedir(), '.dsh', 'memory-vault')
+  // 冒烟实例必须与“本机当前设置”隔离：业主可能开着免 token（那会让 401 断言变红），
+  // 也可能配了别的云端/多库。这里把 anon 开关指到一个**不存在**的临时文件 = 确定性关闭。
+  const anonProbe = path.join(os.tmpdir(), 'me-verify-anon-' + process.pid + '-' + Date.now() + '.json')
   const child = spawn(process.execPath, ['lib/web.js', '--port', String(PORT), '--vault', vaultDir], {
-    cwd: ROOT, stdio: 'ignore', env: { ...process.env, MEMORY_ETERNAL_VERSION: 'verify' },
+    cwd: ROOT, stdio: 'ignore', env: { ...process.env, MEMORY_ETERNAL_VERSION: 'verify', MEMORY_ANON_FILE: anonProbe },
   })
   const B = 'http://127.0.0.1:' + PORT + '/memory-eternal/api'
   const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   const get = async (p) => {
     const r = await fetch(B + p, { signal: AbortSignal.timeout(8000) })
+    return { status: r.status, body: await r.json().catch(() => null) }
+  }
+  const getH = async (p, headers) => {
+    const r = await fetch(B + p, { headers, signal: AbortSignal.timeout(8000) })
     return { status: r.status, body: await r.json().catch(() => null) }
   }
   try {
@@ -256,12 +278,43 @@ const smoke = await (async () => {
       errs.push('/sync/status 缺 pendingAll/devices（积压按设备拆分不见了）')
     }
 
+    // 11) 宿主空间（P0）：能力探测 / 注册表 / 无 key 写必须 401 且带可执行提示
+    //     这三条合起来保证「别的宿主犯错会收到怎么改」，而不是静默写错地方。
+    const h2 = await get('/health')
+    const caps = (h2.body && h2.body.capabilities) || []
+    if (!caps.includes('spaces') || !caps.includes('agents')) {
+      errs.push('/health 缺 capabilities agents/spaces：' + JSON.stringify(caps))
+    }
+    const ag = await getH('/agents', { 'x-me-owner': '1' })
+    if (ag.status !== 200 || !ag.body || !Array.isArray(ag.body.spaces)) {
+      errs.push('/agents(owner) 不正常：' + ag.status)
+    }
+    const agLegacy = await getH('/agents', {})
+    if (agLegacy.status !== 200) errs.push('/agents 应允许本机读取，实际 ' + agLegacy.status)
+    const badWrite = await fetch(B + '/write', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'x', body: 'y' }), signal: AbortSignal.timeout(8000),
+    })
+    const bw = await badWrite.json().catch(() => null)
+    if (badWrite.status !== 401 || !bw || bw.code !== 'NOT_REGISTERED' || !bw.hint || !bw.example) {
+      errs.push('无 key 写入必须 401 NOT_REGISTERED 且带 hint/example（实际 ' + badWrite.status + ' ' + JSON.stringify(bw).slice(0, 120) + '）')
+    }
+    // 12) 私有 → 公共只能业主发起：本机脚本（无身份）调用必须 403 OWNER_ONLY
+    const promo = await fetch(B + '/promote', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ space: 'x', path: 'y' }), signal: AbortSignal.timeout(8000),
+    })
+    const pj = await promo.json().catch(() => null)
+    if (promo.status !== 403 || !pj || pj.code !== 'OWNER_ONLY') {
+      errs.push('/promote 应只允许业主（无身份 → 403 OWNER_ONLY，实际 ' + promo.status + '）')
+    }
+
     if (errs.length) {
       failed++
       console.log('  ✗ ' + errs.length + ' 项异常：')
       errs.forEach((x) => console.log('    ' + x))
     } else {
-      console.log('  ✓ 7 接口 200 / 版本字段齐 / 卡片数一致 / MCP 本机路径 / 令牌非脱敏 / 同步健康字段齐')
+      console.log('  ✓ 7 接口 200 / 版本字段齐 / 卡片数一致 / MCP 本机路径 / 令牌非脱敏 / 同步健康字段齐 / 宿主空间能力与 401 可执行错误')
     }
   } catch (e) {
     failed++

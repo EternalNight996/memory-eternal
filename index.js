@@ -1852,12 +1852,20 @@ export function apply(ctx, config) {
       const root = vaultDir()
       const plan = backupDue(cfg, Date.now(), lastBackupAt(root))   // 0 = 从来没有成功备份过
       if (!plan.due) return
-      const r = await backupDb(root, { keepDays: plan.keepDays, maxKeep: plan.maxKeep })
-      if (r.ok) {
-        console.error(`[memory-eternal] backup done: ${r.path} (${r.cards ?? '?'} cards, kept ${r.kept ?? '?'}, pruned ${r.pruned ?? 0})`)
+      // 公共库 + 所有宿主空间一起备：只备公共库会让私有空间变成“存在但没人备份”的裸数据。
+      const { backupAllSpaces } = await import('./lib/space-backup.js')
+      const out = await backupAllSpaces(root, { keepDays: plan.keepDays, maxKeep: plan.maxKeep })
+      const main = out.results.find((x) => x.space === 'public') || {}
+      if (main.ok) {
+        console.error(`[memory-eternal] backup done: ${main.path} (${main.cards ?? '?'} cards, kept ${main.kept ?? '?'}, pruned ${main.pruned ?? 0})`)
       } else {
         // 失败**不**更新时间：下个 tick 会继续重试（备份可能连续缺口才是真风险）
-        console.error('[memory-eternal] backup failed:', r.error || 'unknown')
+        console.error('[memory-eternal] backup failed:', main.error || 'unknown')
+      }
+      for (const r of out.results) {
+        if (r.space === 'public') continue
+        if (r.ok) console.error(`[memory-eternal] space backup done: ${r.space} (${r.cards ?? '?'} cards)`)
+        else console.error(`[memory-eternal] space backup failed: ${r.space} ${r.error || 'unknown'}`)
       }
     } catch (e) { console.error('[memory-eternal] backup failed:', e?.message || e) }
   }
