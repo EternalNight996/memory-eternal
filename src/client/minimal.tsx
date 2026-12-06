@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 // 品牌图标与 markdown 渲染器也走 kit（见下方 destructure）：它们已经在经典版 bundle 里了，
 // chunk 里再打一份 = 白多 ~32KB（icon 的 dataurl）+ ~9KB。
 import { UiModeSwitch } from './ui-switch.jsx'
+import { LangSwitch } from './lang-switch.js'
 import { FlowView } from './flow-view.jsx'
 // uiState / patchUiState / shellCache 也由入口注入（kit）。
 // 原因：极简版是独立 chunk，如果它自己 import './ui-mode.js'，esbuild 会把那份模块**再打一份**，
@@ -45,6 +46,7 @@ const MX_TEXT = {
   zh: {
     brand: '记忆库',
     modeHint: '切换界面模式：经典版 = 全部模块，极简版 = 只留搜索 / 列表 / 详情 / 图谱（不刷新、不动数据）',
+    langHint: '切换界面语言：中文 / English（不刷新、不动数据，选择会被记住）',
     search: '搜索记忆…',
     viewCards: '卡片',
     viewGraph: '图谱',
@@ -127,6 +129,7 @@ const MX_TEXT = {
   en: {
     brand: 'Memory',
     modeHint: 'Switch UI: Classic = all modules, Minimal = search / list / detail / graph only (no reload, no data change)',
+    langHint: 'Switch the UI language: Chinese / English (no reload, data untouched, the choice is remembered)',
     search: 'Search memories…',
     viewCards: 'Cards',
     viewGraph: 'Graph',
@@ -207,6 +210,15 @@ const MX_TEXT = {
     srcCore: 'Core memory',
   },
 }
+
+// 极简版自己这套文案表，登记给入口的「渲染层英文补丁」（issue #73）：
+// 极简版是独立 chunk，经典版的字典里没有这些句子，不登记的话切到 English 后
+// 极简版会整片留中文。入口会把它并进 CN→EN 映射并立刻重扫一遍。
+try {
+  if (typeof window !== 'undefined' && typeof window.__ME_i18nAddDict === 'function') {
+    window.__ME_i18nAddDict(MX_TEXT.zh, MX_TEXT.en)
+  }
+} catch { /* 纯 SSR / 非浏览器环境忽略 */ }
 
 const KIND_IDS = ['core', 'project', 'knowledge', 'skill', 'content', 'prompt', 'business', 'tool', 'mistake']
 const KIND_PRIMARY = ['core', 'project', 'knowledge', 'skill', 'content']
@@ -481,7 +493,7 @@ function activeSrcCount(f) {
  * @param {{lang?:'zh'|'en', inModal?:boolean, uiMode?:'classic'|'minimal',
  *          onSwitchUiMode?:(m:string)=>void}} props
  */
-export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal', onSwitchUiMode = null, kit = null }) {
+export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal', onSwitchUiMode = null, onSwitchLang = null, kit = null }) {
   const T = MX_TEXT[lang] || MX_TEXT.zh
   /**
    * 共享件由**入口注入**（`kit`），不从 `./index.tsx` import。
@@ -995,6 +1007,8 @@ export function MinimalLibrary({ lang = 'zh', inModal = false, uiMode = 'minimal
           <span className="mx-brandname">{embed.title || T.brand}</span>
         </span>
         <UiModeSwitch mode={uiMode} onSwitch={onSwitchUiMode} lang={lang} hint={T.modeHint} />
+        {/* issue #73：语言切换紧挨着界面模式切换 —— 极简版同样要能切语言 */}
+        {onSwitchLang ? <LangSwitch lang={lang} onSwitch={onSwitchLang} hint={T.langHint} compact /> : null}
         <label className="mx-search">
           <svg className="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="7" cy="7" r="4.4" /><path d="M10.4 10.4 14 14" strokeLinecap="round" /></svg>
           <input

@@ -9516,11 +9516,11 @@
   });
 
   // src/web/index.jsx
-  var import_react4 = __toESM(require_react(), 1);
+  var import_react5 = __toESM(require_react(), 1);
   var import_client = __toESM(require_client(), 1);
 
   // src/client/index.tsx
-  var import_react3 = __toESM(require_react(), 1);
+  var import_react4 = __toESM(require_react(), 1);
   var import_react_dom = __toESM(require_react_dom(), 1);
 
   // src/client/markdown.js
@@ -10184,6 +10184,72 @@
     );
   }
   __name(UiModeSwitch, "UiModeSwitch");
+
+  // src/client/lang-switch.js
+  var import_react3 = __toESM(require_react(), 1);
+  var LABELS2 = {
+    zh: { zh: "\u4E2D\u6587", en: "English", hint: "\u754C\u9762\u8BED\u8A00" },
+    en: { zh: "\u4E2D\u6587", en: "English", hint: "UI language" }
+  };
+  function LangSwitch({ lang = "zh", onSwitch = null, hint = "", compact = false }) {
+    const L = LABELS2[lang] || LABELS2.zh;
+    const langs = ["zh", "en"];
+    return import_react3.default.createElement(
+      "div",
+      {
+        className: "me-langswitch",
+        // data-i18n="off"：控件自己**不许被渲染层补丁翻译**。
+        // 否则英文模式下「中文」会被字典反查成 Chinese，用户就找不到切回中文的按钮了
+        // （实测踩到：反查表里正好有 中文 → Chinese）。
+        "data-i18n": "off",
+        role: "group",
+        "aria-label": hint || L.hint,
+        title: hint || L.hint,
+        style: {
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 2,
+          padding: 2,
+          flex: "none",
+          borderRadius: 9,
+          border: "1px solid rgba(140,148,160,.38)",
+          background: "rgba(127,127,127,.10)"
+        }
+      },
+      langs.map((l) => {
+        const on = lang === l;
+        return import_react3.default.createElement(
+          "button",
+          {
+            key: l,
+            type: "button",
+            "aria-pressed": on,
+            lang: l === "zh" ? "zh-CN" : "en",
+            "data-ui-lang": l,
+            title: hint || L.hint,
+            onClick: /* @__PURE__ */ __name(() => {
+              if (!on && typeof onSwitch === "function") onSwitch(l);
+            }, "onClick"),
+            style: {
+              border: 0,
+              cursor: on ? "default" : "pointer",
+              borderRadius: 7,
+              padding: compact ? "3px 8px" : "4px 11px",
+              fontSize: 12,
+              lineHeight: 1.45,
+              fontWeight: on ? 700 : 500,
+              whiteSpace: "nowrap",
+              transition: "background .14s ease, color .14s ease",
+              background: on ? "#3b82f6" : "transparent",
+              color: on ? "#fff" : "inherit"
+            }
+          },
+          L[l]
+        );
+      })
+    );
+  }
+  __name(LangSwitch, "LangSwitch");
 
   // src/client/datetime.js
   var DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -12956,6 +13022,8 @@
     starAskNever: "\u4E0D\u518D\u63D0\u793A",
     tabConfig: "\u8BB0\u5FC6\u914D\u7F6E",
     configPageSub: "\u5199\u5165\u3001\u8DEF\u7531\u3001\u5BA1\u6838\u4E0E\u670D\u52A1\u7684\u672C\u5730\u914D\u7F6E",
+    uiLangLabel: "\u754C\u9762\u8BED\u8A00",
+    uiLangHint: "\u5207\u6362\u754C\u9762\u8BED\u8A00\uFF1A\u4E2D\u6587 / English\u3002\u5207\u6362\u4E0D\u5237\u65B0\u9875\u9762\u3001\u4E0D\u6539\u6570\u636E\u3001\u4E0D\u4E22\u5F53\u524D\u641C\u7D22\uFF1B\u9009\u62E9\u4F1A\u88AB\u8BB0\u4F4F\uFF08?lang= \u4E0E localStorage\uFF09",
     uiModeLabel: "\u754C\u9762\u6A21\u5F0F",
     uiModeClassic: "\u7ECF\u5178\u7248",
     uiModeMinimal: "\u6781\u7B80\u7248",
@@ -14568,6 +14636,8 @@
     starAskNever: "Don't ask again",
     tabConfig: "Memory Config",
     configPageSub: "Local write, routing, audit and service settings",
+    uiLangLabel: "UI language",
+    uiLangHint: "Switch the UI language between Chinese and English. Switching does not reload the page, touch data or drop your search; the choice is remembered (?lang= and localStorage)",
     uiModeLabel: "UI mode",
     uiModeClassic: "Classic",
     uiModeMinimal: "Minimal",
@@ -17748,7 +17818,7 @@ ${COMPONENTS_CSS}
 `;
   var CLIENT_VERSION = true ? "0.60.0" : "";
   function TerminalGuide({ t }) {
-    const [copied, setCopied] = (0, import_react3.useState)("");
+    const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
     const tuiCmd = "dsh-memory tui --write";
     const copy = /* @__PURE__ */ __name(async (text, key) => {
@@ -17859,7 +17929,7 @@ ${COMPONENTS_CSS}
     return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
   }
   __name(formatExpiry, "formatExpiry");
-  var PanelErrorBoundary = class extends import_react3.default.Component {
+  var PanelErrorBoundary = class extends import_react4.default.Component {
     static {
       __name(this, "PanelErrorBoundary");
     }
@@ -17921,12 +17991,12 @@ ${COMPONENTS_CSS}
     }
   };
   function WorkingNoteCard({ t, notify, onPromoted }) {
-    const [open, setOpen] = (0, import_react3.useState)(false);
-    const [text, setText] = (0, import_react3.useState)("");
-    const [meta, setMeta] = (0, import_react3.useState)(null);
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const taRef = (0, import_react3.useRef)(null);
-    const load = (0, import_react3.useCallback)(async () => {
+    const [open, setOpen] = (0, import_react4.useState)(false);
+    const [text, setText] = (0, import_react4.useState)("");
+    const [meta, setMeta] = (0, import_react4.useState)(null);
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const taRef = (0, import_react4.useRef)(null);
+    const load = (0, import_react4.useCallback)(async () => {
       try {
         const r = await fetch(`${API}/working`);
         const j = await r.json().catch(() => null);
@@ -17937,7 +18007,7 @@ ${COMPONENTS_CSS}
       } catch {
       }
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [load]);
     const post = /* @__PURE__ */ __name(async (path, body) => {
@@ -18027,11 +18097,11 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-06T02:41:26+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-06T03:49:57+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
-    const [epoch, setEpoch] = (0, import_react3.useState)(0);
-    (0, import_react3.useEffect)(() => {
+    const [epoch, setEpoch] = (0, import_react4.useState)(0);
+    (0, import_react4.useEffect)(() => {
       const onSwitch = /* @__PURE__ */ __name(() => {
         try {
           TYPE_CACHE.clear();
@@ -18054,10 +18124,10 @@ ${COMPONENTS_CSS}
   }
   __name(MemoryLibrary, "MemoryLibrary");
   function FirstRunWizard({ t, onDone }) {
-    const [step, setStep] = (0, import_react3.useState)(0);
-    const [sem, setSem] = (0, import_react3.useState)("builtin");
-    const [busy, setBusy] = (0, import_react3.useState)(false);
-    const [err, setErr] = (0, import_react3.useState)("");
+    const [step, setStep] = (0, import_react4.useState)(0);
+    const [sem, setSem] = (0, import_react4.useState)("builtin");
+    const [busy, setBusy] = (0, import_react4.useState)(false);
+    const [err, setErr] = (0, import_react4.useState)("");
     const finish = /* @__PURE__ */ __name(async () => {
       setBusy(true);
       setErr("");
@@ -18185,13 +18255,13 @@ ${COMPONENTS_CSS}
   __name(FirstRunWizard, "FirstRunWizard");
   var CLOUD_DOMAINS_FALLBACK = { memUrl: "https://mem.mengbot.com.cn", accountsUrl: "https://accounts.mengbot.com.cn" };
   var cloudDomainsRef = { ...CLOUD_DOMAINS_FALLBACK };
-  function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLang }) {
+  function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLang, onSwitchLang }) {
     const mode = uiMode === "minimal" ? "minimal" : "classic";
     const lang = uiLang === "en" ? "en" : "zh";
     const inHost = typeof window !== "undefined" && (!!window.__DSH_BOOT__ || String(location.pathname || "").includes("/api/ui/app") || String(location.pathname || "").includes("/memory-eternal/api/ui/app"));
-    const [overview, setOverview] = (0, import_react3.useState)(null);
-    const [switching, setSwitching] = (0, import_react3.useState)("");
-    const [uiScale, setUiScale] = (0, import_react3.useState)(() => {
+    const [overview, setOverview] = (0, import_react4.useState)(null);
+    const [switching, setSwitching] = (0, import_react4.useState)("");
+    const [uiScale, setUiScale] = (0, import_react4.useState)(() => {
       try {
         const v = localStorage.getItem("me-ui-scale");
         return ["compact", "normal", "large"].includes(v) ? v : "normal";
@@ -18200,7 +18270,7 @@ ${COMPONENTS_CSS}
       }
     });
     const SKIN_IDS = ["default", "pop", "light", "resident", "spider"];
-    const [skin, setSkin] = (0, import_react3.useState)(() => {
+    const [skin, setSkin] = (0, import_react4.useState)(() => {
       try {
         const v = localStorage.getItem("me-skin");
         return SKIN_IDS.includes(v) ? v : "default";
@@ -18208,19 +18278,19 @@ ${COMPONENTS_CSS}
         return "default";
       }
     });
-    const [cards, setCards] = (0, import_react3.useState)([]);
-    const [onboarded, setOnboarded] = (0, import_react3.useState)(() => {
+    const [cards, setCards] = (0, import_react4.useState)([]);
+    const [onboarded, setOnboarded] = (0, import_react4.useState)(() => {
       try {
         return localStorage.getItem("me-onboarded-v2") === "1";
       } catch {
         return true;
       }
     });
-    const [loading, setLoading] = (0, import_react3.useState)(true);
-    const [capHealth, setCapHealth] = (0, import_react3.useState)(null);
-    const [error, setError] = (0, import_react3.useState)("");
-    const [kind, setKind] = (0, import_react3.useState)(() => uiState.kind && uiState.kind !== "all" ? uiState.kind : "all");
-    const [query, setQuery] = (0, import_react3.useState)(() => {
+    const [loading, setLoading] = (0, import_react4.useState)(true);
+    const [capHealth, setCapHealth] = (0, import_react4.useState)(null);
+    const [error, setError] = (0, import_react4.useState)("");
+    const [kind, setKind] = (0, import_react4.useState)(() => uiState.kind && uiState.kind !== "all" ? uiState.kind : "all");
+    const [query, setQuery] = (0, import_react4.useState)(() => {
       try {
         const q = new URLSearchParams(typeof location !== "undefined" ? location.search : "").get("q");
         if (q) return String(q).slice(0, 200);
@@ -18228,17 +18298,17 @@ ${COMPONENTS_CSS}
       }
       return String(uiState.query || "");
     });
-    const [agentFilter, setAgentFilter] = (0, import_react3.useState)("all");
-    const [statusFilter, setStatusFilter] = (0, import_react3.useState)("all");
-    const [pinned, setPinned] = (0, import_react3.useState)(() => {
+    const [agentFilter, setAgentFilter] = (0, import_react4.useState)("all");
+    const [statusFilter, setStatusFilter] = (0, import_react4.useState)("all");
+    const [pinned, setPinned] = (0, import_react4.useState)(() => {
       try {
         return new Set(JSON.parse(localStorage.getItem("me-pinned-v5") || "[]"));
       } catch {
         return /* @__PURE__ */ new Set();
       }
     });
-    const [onlyPinned, setOnlyPinned] = (0, import_react3.useState)(false);
-    const togglePin = (0, import_react3.useCallback)((path) => {
+    const [onlyPinned, setOnlyPinned] = (0, import_react4.useState)(false);
+    const togglePin = (0, import_react4.useCallback)((path) => {
       setPinned((s) => {
         const n = new Set(s);
         if (n.has(path)) n.delete(path);
@@ -18250,8 +18320,8 @@ ${COMPONENTS_CSS}
         return n;
       });
     }, []);
-    const [tagPick, setTagPick] = (0, import_react3.useState)(() => String(uiState.tag || ""));
-    const [view, setView] = (0, import_react3.useState)(() => {
+    const [tagPick, setTagPick] = (0, import_react4.useState)(() => String(uiState.tag || ""));
+    const [view, setView] = (0, import_react4.useState)(() => {
       if (LAST_VIEW) return LAST_VIEW;
       try {
         const tab = new URLSearchParams(typeof location !== "undefined" ? location.search : "").get("tab");
@@ -18262,25 +18332,25 @@ ${COMPONENTS_CSS}
       if (uiState.view === "graph" || uiState.view === "cards") return uiState.view;
       return "cards";
     });
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       LAST_VIEW = view;
     }, [view]);
-    const [aboutOpen, setAboutOpen] = (0, import_react3.useState)(false);
-    const [logDate, setLogDate] = (0, import_react3.useState)(() => {
+    const [aboutOpen, setAboutOpen] = (0, import_react4.useState)(false);
+    const [logDate, setLogDate] = (0, import_react4.useState)(() => {
       const d = /* @__PURE__ */ new Date();
       return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     });
-    const [logRange, setLogRange] = (0, import_react3.useState)("day");
-    const [logQ, setLogQ] = (0, import_react3.useState)("");
-    const [logAction, setLogAction] = (0, import_react3.useState)("");
-    const [logKind, setLogKind] = (0, import_react3.useState)("");
-    const [logData, setLogData] = (0, import_react3.useState)(null);
-    const [logOpenId, setLogOpenId] = (0, import_react3.useState)(null);
-    const [logBusy, setLogBusy] = (0, import_react3.useState)(false);
-    const [logStats, setLogStats] = (0, import_react3.useState)(null);
-    const [logScope, setLogScope] = (0, import_react3.useState)("local");
-    const [logKeep, setLogKeep] = (0, import_react3.useState)(30);
-    const [visited, setVisited] = (0, import_react3.useState)(() => /* @__PURE__ */ new Set([view]));
+    const [logRange, setLogRange] = (0, import_react4.useState)("day");
+    const [logQ, setLogQ] = (0, import_react4.useState)("");
+    const [logAction, setLogAction] = (0, import_react4.useState)("");
+    const [logKind, setLogKind] = (0, import_react4.useState)("");
+    const [logData, setLogData] = (0, import_react4.useState)(null);
+    const [logOpenId, setLogOpenId] = (0, import_react4.useState)(null);
+    const [logBusy, setLogBusy] = (0, import_react4.useState)(false);
+    const [logStats, setLogStats] = (0, import_react4.useState)(null);
+    const [logScope, setLogScope] = (0, import_react4.useState)("local");
+    const [logKeep, setLogKeep] = (0, import_react4.useState)(30);
+    const [visited, setVisited] = (0, import_react4.useState)(() => /* @__PURE__ */ new Set([view]));
     const loadLogs = /* @__PURE__ */ __name(async () => {
       setLogBusy(true);
       try {
@@ -18318,7 +18388,7 @@ ${COMPONENTS_CSS}
         setLogBusy(false);
       }
     }, "loadLogs");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (view === "logs") loadLogs();
     }, [view, logDate, logAction, logKind, logRange, logScope]);
     const exportLogs = /* @__PURE__ */ __name(() => {
@@ -18360,12 +18430,12 @@ ${COMPONENTS_CSS}
       } catch {
       }
     }, "cleanupLogs");
-    const goView = (0, import_react3.useCallback)((v) => {
+    const goView = (0, import_react4.useCallback)((v) => {
       setVisited((s) => s.has(v) ? s : new Set(s).add(v));
       setView(v);
       patchUiState({ view: v });
     }, []);
-    const openBackupSettings = (0, import_react3.useCallback)(() => {
+    const openBackupSettings = (0, import_react4.useCallback)(() => {
       goView("config");
       setTimeout(() => {
         try {
@@ -18374,9 +18444,9 @@ ${COMPONENTS_CSS}
         }
       }, 60);
     }, [goView]);
-    const [sort, setSort] = (0, import_react3.useState)("recent");
-    const [libToast, setLibToast] = (0, import_react3.useState)(null);
-    const notify = (0, import_react3.useCallback)((msg, ok = true) => {
+    const [sort, setSort] = (0, import_react4.useState)("recent");
+    const [libToast, setLibToast] = (0, import_react4.useState)(null);
+    const notify = (0, import_react4.useCallback)((msg, ok = true) => {
       try {
         if (libToastTimer.current) clearTimeout(libToastTimer.current);
         setLibToast({ ok: ok !== false, msg: String(msg || "") });
@@ -18389,7 +18459,7 @@ ${COMPONENTS_CSS}
       } catch {
       }
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const onFallback = /* @__PURE__ */ __name((e) => {
         const reason = e && e.detail && e.detail.reason || "\u4E91\u7AEF\u4E0D\u53EF\u8FBE";
         try {
@@ -18424,10 +18494,10 @@ ${COMPONENTS_CSS}
         }
       };
     }, []);
-    const [cloudConn, setCloudConn] = (0, import_react3.useState)(() => readCloudConn());
-    const [cloudForm, setCloudForm] = (0, import_react3.useState)(() => readCloudConn());
-    const [cloudOpen, setCloudOpen] = (0, import_react3.useState)(false);
-    (0, import_react3.useEffect)(() => {
+    const [cloudConn, setCloudConn] = (0, import_react4.useState)(() => readCloudConn());
+    const [cloudForm, setCloudForm] = (0, import_react4.useState)(() => readCloudConn());
+    const [cloudOpen, setCloudOpen] = (0, import_react4.useState)(false);
+    (0, import_react4.useEffect)(() => {
       const cfg = readCloudConn();
       if (cfg.mode !== "cloud") return;
       const base = String(cfg.url || "").trim().replace(/\/+$/, "");
@@ -18473,9 +18543,9 @@ ${COMPONENTS_CSS}
       };
     }, []);
     const cloudUsable = isCloudUsable(cloudConn);
-    const [topHealth, setTopHealth] = (0, import_react3.useState)(() => ({ ...CLOUD_HEALTH }));
-    const lastHealthStatus = (0, import_react3.useRef)("");
-    (0, import_react3.useEffect)(() => {
+    const [topHealth, setTopHealth] = (0, import_react4.useState)(() => ({ ...CLOUD_HEALTH }));
+    const lastHealthStatus = (0, import_react4.useRef)("");
+    (0, import_react4.useEffect)(() => {
       const onHealth = /* @__PURE__ */ __name((e) => {
         const h = { ...e && e.detail ? e.detail : CLOUD_HEALTH };
         setTopHealth(h);
@@ -18513,8 +18583,8 @@ ${COMPONENTS_CSS}
     );
     const avatarUrl = String(cloudConn && cloudConn.profile && (cloudConn.profile.avatar || cloudConn.profile.picture) || "");
     const avatarInitial = avatarWho ? avatarWho.trim().charAt(0).toUpperCase() : "?";
-    const [cloudBusy, setCloudBusy] = (0, import_react3.useState)(false);
-    const [cloudTest, setCloudTest] = (0, import_react3.useState)(null);
+    const [cloudBusy, setCloudBusy] = (0, import_react4.useState)(false);
+    const [cloudTest, setCloudTest] = (0, import_react4.useState)(null);
     const testCloud = /* @__PURE__ */ __name(async () => {
       setCloudBusy(true);
       setCloudTest(null);
@@ -18565,8 +18635,8 @@ ${COMPONENTS_CSS}
       } catch {
       }
     }, "saveCloud");
-    const [starAsk, setStarAsk] = (0, import_react3.useState)(null);
-    const starAct = (0, import_react3.useCallback)((action) => {
+    const [starAsk, setStarAsk] = (0, import_react4.useState)(null);
+    const starAct = (0, import_react4.useCallback)((action) => {
       setStarAsk(null);
       try {
         fetch(`${API}/star/action`, {
@@ -18578,7 +18648,7 @@ ${COMPONENTS_CSS}
       } catch {
       }
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       let alive = true;
       fetch(`${API}/star/status`).then((r) => r.json()).then((j) => {
         if (!alive || !j || !j.shouldAsk) return;
@@ -18595,12 +18665,12 @@ ${COMPONENTS_CSS}
         alive = false;
       };
     }, []);
-    const libToastTimer = (0, import_react3.useRef)(null);
-    const importRef = (0, import_react3.useRef)(null);
-    const [exporting, setExporting] = (0, import_react3.useState)(false);
-    const [skillBusy, setSkillBusy] = (0, import_react3.useState)(false);
-    const [skillReview, setSkillReview] = (0, import_react3.useState)(null);
-    (0, import_react3.useEffect)(() => {
+    const libToastTimer = (0, import_react4.useRef)(null);
+    const importRef = (0, import_react4.useRef)(null);
+    const [exporting, setExporting] = (0, import_react4.useState)(false);
+    const [skillBusy, setSkillBusy] = (0, import_react4.useState)(false);
+    const [skillReview, setSkillReview] = (0, import_react4.useState)(null);
+    (0, import_react4.useEffect)(() => {
       const onUpdates = /* @__PURE__ */ __name((e) => {
         const updates = Array.isArray(e && e.detail && e.detail.updates) ? e.detail.updates : [];
         if (updates.length) setSkillReview({ updates });
@@ -18608,18 +18678,18 @@ ${COMPONENTS_CSS}
       window.addEventListener("me-skill-updates", onUpdates);
       return () => window.removeEventListener("me-skill-updates", onUpdates);
     }, []);
-    const [newsUnread, setNewsUnread] = (0, import_react3.useState)(0);
-    const [reader, setReader] = (0, import_react3.useState)(null);
-    const bootCardPathRef = (0, import_react3.useRef)(uiState.cardPath);
-    (0, import_react3.useEffect)(() => {
+    const [newsUnread, setNewsUnread] = (0, import_react4.useState)(0);
+    const [reader, setReader] = (0, import_react4.useState)(null);
+    const bootCardPathRef = (0, import_react4.useRef)(uiState.cardPath);
+    (0, import_react4.useEffect)(() => {
       patchUiState({ cardPath: reader ? reader.path : null });
     }, [reader]);
-    const [allVaults, setAllVaults] = (0, import_react3.useState)(false);
-    const [feedbackOpen, setFeedbackOpen] = (0, import_react3.useState)(false);
-    const [supportOpen, setSupportOpen] = (0, import_react3.useState)(false);
-    const [supportTab, setSupportTab] = (0, import_react3.useState)("group");
-    const [onboardOpen, setOnboardOpen] = (0, import_react3.useState)(false);
-    (0, import_react3.useEffect)(() => {
+    const [allVaults, setAllVaults] = (0, import_react4.useState)(false);
+    const [feedbackOpen, setFeedbackOpen] = (0, import_react4.useState)(false);
+    const [supportOpen, setSupportOpen] = (0, import_react4.useState)(false);
+    const [supportTab, setSupportTab] = (0, import_react4.useState)("group");
+    const [onboardOpen, setOnboardOpen] = (0, import_react4.useState)(false);
+    (0, import_react4.useEffect)(() => {
       const onScale = /* @__PURE__ */ __name((e) => {
         const v = e && e.detail;
         if (!["compact", "normal", "large"].includes(v)) return;
@@ -18632,7 +18702,7 @@ ${COMPONENTS_CSS}
       window.addEventListener("me-ui-scale", onScale);
       return () => window.removeEventListener("me-ui-scale", onScale);
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const onSkin = /* @__PURE__ */ __name((e) => {
         const v = e && e.detail;
         if (!SKIN_IDS.includes(v)) return;
@@ -18645,20 +18715,20 @@ ${COMPONENTS_CSS}
       window.addEventListener("me-skin", onSkin);
       return () => window.removeEventListener("me-skin", onSkin);
     }, []);
-    const finishOnboard = (0, import_react3.useCallback)(() => {
+    const finishOnboard = (0, import_react4.useCallback)(() => {
       setOnboardOpen(false);
       try {
         localStorage.setItem("me-onboard-v2", "1");
       } catch {
       }
     }, []);
-    const openSupport = (0, import_react3.useCallback)((tab = "group") => {
+    const openSupport = (0, import_react4.useCallback)((tab = "group") => {
       setSupportTab(tab);
       setSupportOpen(true);
     }, []);
-    const webBusyRef = (0, import_react3.useRef)(false);
-    const webOpenAtRef = (0, import_react3.useRef)(0);
-    const openWebVersion = (0, import_react3.useCallback)(async () => {
+    const webBusyRef = (0, import_react4.useRef)(false);
+    const webOpenAtRef = (0, import_react4.useRef)(0);
+    const openWebVersion = (0, import_react4.useCallback)(async () => {
       const now = Date.now();
       if (now - Number(webOpenAtRef.current || 0) < 1200) return;
       webOpenAtRef.current = now;
@@ -18694,7 +18764,7 @@ ${COMPONENTS_CSS}
         webBusyRef.current = false;
       }
     }, [t]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       try {
         if (localStorage.getItem("me-onboard-v2")) return;
         if (view !== "cards") return;
@@ -18703,23 +18773,23 @@ ${COMPONENTS_CSS}
       } catch {
       }
     }, [view]);
-    const [railOpen, setRailOpen] = (0, import_react3.useState)(true);
-    const [quoteIdx, setQuoteIdx] = (0, import_react3.useState)(0);
-    const [newCard, setNewCard] = (0, import_react3.useState)(null);
-    const [dataVer, setDataVer] = (0, import_react3.useState)(0);
-    const [viewVault, setViewVaultState] = (0, import_react3.useState)(() => getViewVaultCookie());
-    const [viewSpace, setViewSpaceState] = (0, import_react3.useState)(() => getViewSpaceCookie());
-    const [spaceList, setSpaceList] = (0, import_react3.useState)([]);
-    const [anonMode, setAnonMode] = (0, import_react3.useState)(false);
-    const bump = (0, import_react3.useCallback)(() => setDataVer((v) => v + 1), []);
-    const [cardTypes, setCardTypes] = (0, import_react3.useState)([]);
-    const [showAllTypes, setShowAllTypes] = (0, import_react3.useState)(false);
-    const [showAllKinds, setShowAllKinds] = (0, import_react3.useState)(false);
+    const [railOpen, setRailOpen] = (0, import_react4.useState)(true);
+    const [quoteIdx, setQuoteIdx] = (0, import_react4.useState)(0);
+    const [newCard, setNewCard] = (0, import_react4.useState)(null);
+    const [dataVer, setDataVer] = (0, import_react4.useState)(0);
+    const [viewVault, setViewVaultState] = (0, import_react4.useState)(() => getViewVaultCookie());
+    const [viewSpace, setViewSpaceState] = (0, import_react4.useState)(() => getViewSpaceCookie());
+    const [spaceList, setSpaceList] = (0, import_react4.useState)([]);
+    const [anonMode, setAnonMode] = (0, import_react4.useState)(false);
+    const bump = (0, import_react4.useCallback)(() => setDataVer((v) => v + 1), []);
+    const [cardTypes, setCardTypes] = (0, import_react4.useState)([]);
+    const [showAllTypes, setShowAllTypes] = (0, import_react4.useState)(false);
+    const [showAllKinds, setShowAllKinds] = (0, import_react4.useState)(false);
     const typeKeyForKind = /* @__PURE__ */ __name((k) => k === "skill" ? "skill" : !k || k === "all" ? "all" : "knowledge", "typeKeyForKind");
     const typeSourcesFor = /* @__PURE__ */ __name((key) => key === "all" ? ["knowledge", "skill"] : [key], "typeSourcesFor");
     const typeUsable = /* @__PURE__ */ __name((label) => !!label && label !== "\u5176\u5B83" && label !== "Other", "typeUsable");
     const typeSort = /* @__PURE__ */ __name((list) => [...list].sort((a, b) => b.n - a.n || String(a.label).localeCompare(String(b.label))), "typeSort");
-    const legacyTypes = (0, import_react3.useCallback)(async (key) => {
+    const legacyTypes = (0, import_react4.useCallback)(async (key) => {
       const grab = /* @__PURE__ */ __name(async (qs) => fetch(`${API}/cards?${qs}`).then((x) => x.json()).catch(() => null), "grab");
       const want = typeSourcesFor(key);
       const batches = [];
@@ -18744,7 +18814,7 @@ ${COMPONENTS_CSS}
       }
       return [...counts.entries()].map(([tag, n]) => ({ label: typeTagLabel(tag), n, tag, kind: kinds.get(tag) }));
     }, []);
-    const fetchTypeSources = (0, import_react3.useCallback)(async (key) => {
+    const fetchTypeSources = (0, import_react4.useCallback)(async (key) => {
       try {
         const qs = key === "all" ? "" : `?kind=${key}`;
         const resp = await fetch(`${API}/type-cloud${qs}`);
@@ -18761,7 +18831,7 @@ ${COMPONENTS_CSS}
       }
       return legacyTypes(key);
     }, [legacyTypes]);
-    const loadCardTypes = (0, import_react3.useCallback)(async (nextKind, { force = false } = {}) => {
+    const loadCardTypes = (0, import_react4.useCallback)(async (nextKind, { force = false } = {}) => {
       const key = typeKeyForKind(nextKind);
       if (!force) {
         const hit = TYPE_CACHE.get(key);
@@ -18778,18 +18848,18 @@ ${COMPONENTS_CSS}
       TYPE_CACHE.set(key, sorted);
       setCardTypes(sorted);
     }, [fetchTypeSources]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (view === "cards") loadCardTypes(kind, { force: true });
     }, [view, kind, dataVer, loadCardTypes]);
     const quarantinePending = overview?.quarantine?.pending ?? 0;
     const quarantineDeleted = (overview?.quarantine?.deleted ?? 0) + (overview?.quarantine?.rejected ?? 0);
-    const searchTimer = (0, import_react3.useRef)(null);
-    const [cardTotal, setCardTotal] = (0, import_react3.useState)(0);
-    const [loadingMore, setLoadingMore] = (0, import_react3.useState)(false);
-    const sentinelRef = (0, import_react3.useRef)(null);
-    const mainRef = (0, import_react3.useRef)(null);
-    const cardsSeqRef = (0, import_react3.useRef)(0);
-    const loadCards = (0, import_react3.useCallback)(async (nextKind = kind, nextQuery = query, nextStatus = statusFilter, opts = {}) => {
+    const searchTimer = (0, import_react4.useRef)(null);
+    const [cardTotal, setCardTotal] = (0, import_react4.useState)(0);
+    const [loadingMore, setLoadingMore] = (0, import_react4.useState)(false);
+    const sentinelRef = (0, import_react4.useRef)(null);
+    const mainRef = (0, import_react4.useRef)(null);
+    const cardsSeqRef = (0, import_react4.useRef)(0);
+    const loadCards = (0, import_react4.useCallback)(async (nextKind = kind, nextQuery = query, nextStatus = statusFilter, opts = {}) => {
       const append = opts.append === true;
       const seq = ++cardsSeqRef.current;
       try {
@@ -18825,8 +18895,8 @@ ${COMPONENTS_CSS}
         else setLoading(false);
       }
     }, [kind, query, statusFilter, sort, tagPick]);
-    const loadAllRef = import_react3.default.useRef(null);
-    (0, import_react3.useEffect)(() => {
+    const loadAllRef = import_react4.default.useRef(null);
+    (0, import_react4.useEffect)(() => {
       const onResync = /* @__PURE__ */ __name(() => {
         try {
           const f = loadAllRef.current;
@@ -18845,8 +18915,8 @@ ${COMPONENTS_CSS}
         }
       };
     }, []);
-    const loadSeqRef = import_react3.default.useRef(0);
-    const loadAll = (0, import_react3.useCallback)(async () => {
+    const loadSeqRef = import_react4.default.useRef(0);
+    const loadAll = (0, import_react4.useCallback)(async () => {
       const seq = ++loadSeqRef.current;
       try {
         const [ov, capRes, cfgRes, newsRes] = await Promise.all([
@@ -18881,21 +18951,21 @@ ${COMPONENTS_CSS}
         setLoading(false);
       }
     }, []);
-    const applyViewVault = (0, import_react3.useCallback)((name) => {
+    const applyViewVault = (0, import_react4.useCallback)((name) => {
       const next = String(name || "").trim();
       setViewVaultCookie(next);
       setViewVaultState(next);
       loadAll();
       bump();
     }, [loadAll, bump]);
-    const applyViewSpace = (0, import_react3.useCallback)((name) => {
+    const applyViewSpace = (0, import_react4.useCallback)((name) => {
       const next = String(name || "").trim();
       setViewSpaceCookie(next);
       setViewSpaceState(next);
       loadAll();
       bump();
     }, [loadAll, bump]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const onAgents = /* @__PURE__ */ __name(() => {
         bump();
       }, "onAgents");
@@ -18910,7 +18980,7 @@ ${COMPONENTS_CSS}
         }
       };
     }, [bump]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       let alive = true;
       fetch(`${API}/spaces`).then((r) => r.json()).then((d) => {
         if (!alive) return;
@@ -18953,7 +19023,7 @@ ${COMPONENTS_CSS}
       if (libToastTimer.current) clearTimeout(libToastTimer.current);
       libToastTimer.current = setTimeout(() => setLibToast(null), 2e3);
     }, "deleteMemory");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       loadAll();
       return () => {
         if (searchTimer.current) clearTimeout(searchTimer.current);
@@ -18982,11 +19052,11 @@ ${COMPONENTS_CSS}
       }
       loadCards(kind, query, statusFilter, { tag: next });
     }, "onTagPick");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (view !== "cards") return;
       loadCards(kind, query, statusFilter);
     }, [statusFilter, view, dataVer, sort, tagPick]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (view !== "cards" || loading || loadingMore) return;
       if (cards.length >= cardTotal) return;
       const el = sentinelRef.current;
@@ -19058,14 +19128,14 @@ ${COMPONENTS_CSS}
         setError(String(e && e.message ? e.message : e));
       }
     }, "openCard");
-    const restoredReaderRef = (0, import_react3.useRef)(false);
-    (0, import_react3.useEffect)(() => {
+    const restoredReaderRef = (0, import_react4.useRef)(false);
+    (0, import_react4.useEffect)(() => {
       if (restoredReaderRef.current) return;
       restoredReaderRef.current = true;
       const want = bootCardPathRef.current;
       if (want) openCard({ path: want });
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       putShellCache({ overview, cards, total: cardTotal });
     }, [overview, cards, cardTotal]);
     const exportVault = /* @__PURE__ */ __name(async (format, selfPick) => {
@@ -19154,7 +19224,7 @@ ${COMPONENTS_CSS}
       if (libToastTimer.current) clearTimeout(libToastTimer.current);
       libToastTimer.current = setTimeout(() => setLibToast(null), 3600);
     }, "syncSkills");
-    const sortedCards = (0, import_react3.useMemo)(() => {
+    const sortedCards = (0, import_react4.useMemo)(() => {
       let arr = cards.slice();
       if (agentFilter !== "all") arr = arr.filter((c) => normAgent(c.submittedBy) === agentFilter);
       if (statusFilter !== "all") arr = arr.filter((c) => (c.status || "approved") === statusFilter);
@@ -19164,8 +19234,8 @@ ${COMPONENTS_CSS}
       else arr.sort((a, b) => new Date(b.updated || 0).getTime() - new Date(a.updated || 0).getTime());
       return arr;
     }, [cards, sort, agentFilter, statusFilter, onlyPinned, pinned]);
-    const cardAgents = (0, import_react3.useMemo)(() => [...new Set(cards.map((c) => normAgent(c.submittedBy)))], [cards]);
-    const connMap = (0, import_react3.useMemo)(() => {
+    const cardAgents = (0, import_react4.useMemo)(() => [...new Set(cards.map((c) => normAgent(c.submittedBy)))], [cards]);
+    const connMap = (0, import_react4.useMemo)(() => {
       const m = {};
       for (const c of cards) {
         const set = new Set(c.tags || []);
@@ -19175,8 +19245,8 @@ ${COMPONENTS_CSS}
       }
       return m;
     }, [cards]);
-    const [featuredPath, setFeaturedPath] = (0, import_react3.useState)(null);
-    const featuredCard = (0, import_react3.useMemo)(() => {
+    const [featuredPath, setFeaturedPath] = (0, import_react4.useState)(null);
+    const featuredCard = (0, import_react4.useMemo)(() => {
       if (!sortedCards.length) return null;
       const chosen = featuredPath ? sortedCards.find((c) => c.path === featuredPath) : null;
       if (chosen) return chosen;
@@ -19251,6 +19321,7 @@ ${COMPONENTS_CSS}
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t(view === "cards" ? "cardsTab" : view === "graph" ? "graphTab" : view === "news" ? "newsTab" : view === "stats" ? "tabUsage" : view === "audit" ? "tabAudit" : view === "optimize" ? "tabRecycle" : view === "terminal" ? "terminalTab" : "tabConfig") })
             ] }),
             onSwitchUiMode && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { marginLeft: 4, flex: "none" }, title: t("uiModeHint"), "aria-label": t("uiModeLabel"), children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(UiModeSwitch, { mode, onSwitch: onSwitchUiMode, lang, hint: t("uiModeHint") }) }),
+            onSwitchLang && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { marginLeft: 4, flex: "none" }, title: t("uiLangHint"), "aria-label": t("uiLangLabel"), children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(LangSwitch, { lang, onSwitch: onSwitchLang, hint: t("uiLangHint") }) }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: 6, marginLeft: 8, flex: "none" }, title: t("spaceHint"), children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { fontSize: 11, opacity: 0.62 }, children: t("spaceLabel") }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
@@ -20217,11 +20288,11 @@ ${t("quoteHint")}`,
     " ",
     toast.msg
   ] }) : null, "InlineToast");
-  var CfgFormContext = (0, import_react3.createContext)({ form: null, set: /* @__PURE__ */ __name(() => {
+  var CfgFormContext = (0, import_react4.createContext)({ form: null, set: /* @__PURE__ */ __name(() => {
   }, "set") });
   var BOOL_DEFAULT_ON = /* @__PURE__ */ new Set(["enabled", "autoCapture", "autoRecall", "distillEnabled", "dedupByLLM", "autoWeb", "autoRestartOnDrift", "coreMemoryEnabled", "skillCardsAutoSync", "workingMemoryEnabled"]);
   function F({ k, label, hint, type = "text", step, min, max, wide }) {
-    const { form, set } = (0, import_react3.useContext)(CfgFormContext);
+    const { form, set } = (0, import_react4.useContext)(CfgFormContext);
     return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "mc-field" + (wide ? " mc-field-wide" : ""), children: [
       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "mc-field-label", children: label || k }),
       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
@@ -20243,7 +20314,7 @@ ${t("quoteHint")}`,
   }
   __name(F, "F");
   function Bool({ k, label }) {
-    const { form, set } = (0, import_react3.useContext)(CfgFormContext);
+    const { form, set } = (0, import_react4.useContext)(CfgFormContext);
     const raw = form ? form[k] : void 0;
     const on = raw === void 0 ? BOOL_DEFAULT_ON.has(k) : !!raw;
     return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: "mc-switch", children: [
@@ -20260,7 +20331,7 @@ ${t("quoteHint")}`,
     ["spider", "themeSpider", "themeSpiderDesc", ["#f2efe6", "#e62429", "#1b3b8b"]]
   ];
   function ThemePicker({ t }) {
-    const { form, set, applyTheme } = (0, import_react3.useContext)(CfgFormContext);
+    const { form, set, applyTheme } = (0, import_react4.useContext)(CfgFormContext);
     const cur = form && form.theme || "default";
     const pick = /* @__PURE__ */ __name((id) => {
       if (applyTheme) {
@@ -20294,12 +20365,12 @@ ${t("quoteHint")}`,
   }
   __name(ThemePicker, "ThemePicker");
   function DynamicDbPortCard({ t, set }) {
-    const [ov, setOv] = (0, import_react3.useState)(null);
-    const [dbName, setDbName] = (0, import_react3.useState)("");
-    const [port, setPort] = (0, import_react3.useState)("");
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [msg, setMsg] = (0, import_react3.useState)(null);
-    const load = (0, import_react3.useCallback)(async () => {
+    const [ov, setOv] = (0, import_react4.useState)(null);
+    const [dbName, setDbName] = (0, import_react4.useState)("");
+    const [port, setPort] = (0, import_react4.useState)("");
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [msg, setMsg] = (0, import_react4.useState)(null);
+    const load = (0, import_react4.useCallback)(async () => {
       const d = await fetch(API + "/overview").then((r) => r.json()).catch(() => null);
       if (d && d.ok) {
         setOv(d);
@@ -20308,7 +20379,7 @@ ${t("quoteHint")}`,
         setPort((v) => v || String(location.port || "" || ""));
       }
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [load]);
     const doRename = /* @__PURE__ */ __name(async () => {
@@ -20383,19 +20454,19 @@ ${t("quoteHint")}`,
   }
   __name(DynamicDbPortCard, "DynamicDbPortCard");
   function AgentMcpMountCard({ t, form, set }) {
-    const [st, setSt] = (0, import_react3.useState)(null);
-    const [peers, setPeers] = (0, import_react3.useState)([]);
-    const [target, setTarget] = (0, import_react3.useState)("local");
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [msg, setMsg] = (0, import_react3.useState)(null);
-    const [test, setTest] = (0, import_react3.useState)(null);
-    const [more, setMore] = (0, import_react3.useState)(false);
-    const [showTech, setShowTech] = (0, import_react3.useState)(false);
+    const [st, setSt] = (0, import_react4.useState)(null);
+    const [peers, setPeers] = (0, import_react4.useState)([]);
+    const [target, setTarget] = (0, import_react4.useState)("local");
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [msg, setMsg] = (0, import_react4.useState)(null);
+    const [test, setTest] = (0, import_react4.useState)(null);
+    const [more, setMore] = (0, import_react4.useState)(false);
+    const [showTech, setShowTech] = (0, import_react4.useState)(false);
     const j = /* @__PURE__ */ __name(async (path, init) => {
       const r = await fetch(API + path, { ...init, headers: { "content-type": "application/json", ...init && init.headers } });
       return await r.json().catch(() => null);
     }, "j");
-    const load = (0, import_react3.useCallback)(async () => {
+    const load = (0, import_react4.useCallback)(async () => {
       const [m, pst] = await Promise.all([
         j("/mcp/status").catch(() => null),
         j("/peer/status").catch(() => null)
@@ -20403,7 +20474,7 @@ ${t("quoteHint")}`,
       if (m && m.ok) setSt(m);
       if (pst && pst.ok) setPeers(pst.peers || []);
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [load]);
     const targetPayload = /* @__PURE__ */ __name(() => {
@@ -20667,20 +20738,20 @@ ${t("quoteHint")}`,
   }
   __name(AgentMcpMountCard, "AgentMcpMountCard");
   function PeerPairCard({ t }) {
-    const [st, setSt] = (0, import_react3.useState)(null);
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [msg, setMsg] = (0, import_react3.useState)(null);
-    const [addr, setAddr] = (0, import_react3.useState)("");
-    const [codeInput, setCodeInput] = (0, import_react3.useState)("");
-    const [found, setFound] = (0, import_react3.useState)(null);
-    const [ask, setAsk] = (0, import_react3.useState)(null);
-    const [codeOpen, setCodeOpen] = (0, import_react3.useState)(false);
-    const [peerStats, setPeerStats] = (0, import_react3.useState)({});
+    const [st, setSt] = (0, import_react4.useState)(null);
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [msg, setMsg] = (0, import_react4.useState)(null);
+    const [addr, setAddr] = (0, import_react4.useState)("");
+    const [codeInput, setCodeInput] = (0, import_react4.useState)("");
+    const [found, setFound] = (0, import_react4.useState)(null);
+    const [ask, setAsk] = (0, import_react4.useState)(null);
+    const [codeOpen, setCodeOpen] = (0, import_react4.useState)(false);
+    const [peerStats, setPeerStats] = (0, import_react4.useState)({});
     const j = /* @__PURE__ */ __name(async (path, init) => {
       const r = await fetch(API + path, { ...init, headers: { "content-type": "application/json", ...init && init.headers } });
       return await r.json().catch(() => null);
     }, "j");
-    const load = (0, import_react3.useCallback)(async () => {
+    const load = (0, import_react4.useCallback)(async () => {
       const d = await j("/peer/status").catch(() => null);
       if (d && d.ok) {
         setSt(d);
@@ -20692,10 +20763,10 @@ ${t("quoteHint")}`,
         }
       }
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [load]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       let es = null;
       try {
         es = new EventSource(API + "/events");
@@ -20934,22 +21005,22 @@ ${t("quoteHint")}`,
   }
   __name(CfgSection, "CfgSection");
   function EmbeddingPanel({ t, hidden }) {
-    const [st, setSt] = (0, import_react3.useState)(null);
-    const [md, setMd] = (0, import_react3.useState)(null);
-    const [svc, setSvc] = (0, import_react3.useState)(null);
-    const [apiOld, setApiOld] = (0, import_react3.useState)(false);
-    const [mode, setMode] = (0, import_react3.useState)("builtin");
-    const [common, setCommon] = (0, import_react3.useState)("bge-m3");
-    const [custom, setCustom] = (0, import_react3.useState)("");
-    const [oBase, setOBase] = (0, import_react3.useState)("https://api.siliconflow.cn/v1");
-    const [oModel, setOModel] = (0, import_react3.useState)("BAAI/bge-m3");
-    const [apiKey, setApiKey] = (0, import_react3.useState)("");
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [note, setNote] = (0, import_react3.useState)(null);
-    const [more, setMore] = (0, import_react3.useState)(false);
-    const [ask, setAsk] = (0, import_react3.useState)(null);
-    const initedRef = (0, import_react3.useRef)(false);
-    const getJson = (0, import_react3.useCallback)(async (path) => {
+    const [st, setSt] = (0, import_react4.useState)(null);
+    const [md, setMd] = (0, import_react4.useState)(null);
+    const [svc, setSvc] = (0, import_react4.useState)(null);
+    const [apiOld, setApiOld] = (0, import_react4.useState)(false);
+    const [mode, setMode] = (0, import_react4.useState)("builtin");
+    const [common, setCommon] = (0, import_react4.useState)("bge-m3");
+    const [custom, setCustom] = (0, import_react4.useState)("");
+    const [oBase, setOBase] = (0, import_react4.useState)("https://api.siliconflow.cn/v1");
+    const [oModel, setOModel] = (0, import_react4.useState)("BAAI/bge-m3");
+    const [apiKey, setApiKey] = (0, import_react4.useState)("");
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [note, setNote] = (0, import_react4.useState)(null);
+    const [more, setMore] = (0, import_react4.useState)(false);
+    const [ask, setAsk] = (0, import_react4.useState)(null);
+    const initedRef = (0, import_react4.useRef)(false);
+    const getJson = (0, import_react4.useCallback)(async (path) => {
       try {
         const r = await fetch(API + path);
         if (!r) return null;
@@ -20959,7 +21030,7 @@ ${t("quoteHint")}`,
         return null;
       }
     }, []);
-    const load = (0, import_react3.useCallback)(async () => {
+    const load = (0, import_react4.useCallback)(async () => {
       const [s, m, v] = await Promise.all([
         getJson("/embedding/status"),
         getJson("/embedding/models"),
@@ -20994,10 +21065,10 @@ ${t("quoteHint")}`,
       }
       return { s, m, v };
     }, [getJson]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [load]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (!st?.job || st.job.state !== "running") return void 0;
       const id = setInterval(() => load(), 1500);
       return () => clearInterval(id);
@@ -21533,17 +21604,17 @@ ${t("quoteHint")}`,
   }
   __name(EmbeddingPanel, "EmbeddingPanel");
   function AgentsAdmin({ t, notify }) {
-    const [rows, setRows] = (0, import_react3.useState)([]);
-    const [name, setName] = (0, import_react3.useState)("");
-    const [pub, setPub] = (0, import_react3.useState)(false);
-    const [auto, setAuto] = (0, import_react3.useState)(false);
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [issued, setIssued] = (0, import_react3.useState)(null);
-    const [err, setErr] = (0, import_react3.useState)("");
-    const [anon, setAnon] = (0, import_react3.useState)(null);
-    const [spaces, setSpaces] = (0, import_react3.useState)([]);
-    const importRef = (0, import_react3.useRef)(null);
-    const load = (0, import_react3.useCallback)(async () => {
+    const [rows, setRows] = (0, import_react4.useState)([]);
+    const [name, setName] = (0, import_react4.useState)("");
+    const [pub, setPub] = (0, import_react4.useState)(false);
+    const [auto, setAuto] = (0, import_react4.useState)(false);
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [issued, setIssued] = (0, import_react4.useState)(null);
+    const [err, setErr] = (0, import_react4.useState)("");
+    const [anon, setAnon] = (0, import_react4.useState)(null);
+    const [spaces, setSpaces] = (0, import_react4.useState)([]);
+    const importRef = (0, import_react4.useRef)(null);
+    const load = (0, import_react4.useCallback)(async () => {
       try {
         const r = await fetch(`${API}/agents`).then((x) => x.json());
         if (r && r.ok) {
@@ -21580,7 +21651,7 @@ ${t("quoteHint")}`,
         setBusy("");
       }
     }, "toggleAnon");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [load]);
     const add = /* @__PURE__ */ __name(async () => {
@@ -21793,39 +21864,39 @@ ${t("quoteHint")}`,
   }
   __name(AgentsAdmin, "AgentsAdmin");
   function ConfigPanel({ t, onReload, version: version2, compact, viewVault, onViewVaultChange }) {
-    const [page, setPage] = (0, import_react3.useState)(() => LAST_CFG_PAGE || "general");
-    (0, import_react3.useEffect)(() => {
+    const [page, setPage] = (0, import_react4.useState)(() => LAST_CFG_PAGE || "general");
+    (0, import_react4.useEffect)(() => {
       LAST_CFG_PAGE = page;
     }, [page]);
-    const [cloudForm, setCloudForm] = (0, import_react3.useState)(() => readCloudConn());
-    const [cloudPlan, setCloudPlan] = (0, import_react3.useState)(null);
-    const [cloudPayBase, setCloudPayBase] = (0, import_react3.useState)("");
-    const [cloudDomains, setCloudDomains] = (0, import_react3.useState)(null);
+    const [cloudForm, setCloudForm] = (0, import_react4.useState)(() => readCloudConn());
+    const [cloudPlan, setCloudPlan] = (0, import_react4.useState)(null);
+    const [cloudPayBase, setCloudPayBase] = (0, import_react4.useState)("");
+    const [cloudDomains, setCloudDomains] = (0, import_react4.useState)(null);
     const memUrl = cloudDomains && cloudDomains.memUrl || CLOUD_DOMAINS_FALLBACK.memUrl;
     const accountsUrl = cloudDomains && cloudDomains.accountsUrl || CLOUD_DOMAINS_FALLBACK.accountsUrl;
     if (cloudDomains && cloudDomains.memUrl) cloudDomainsRef = cloudDomains;
-    const [showKeyField, setShowKeyField] = (0, import_react3.useState)(false);
-    const [acctOpen, setAcctOpen] = (0, import_react3.useState)(false);
-    const [importJob, setImportJob] = (0, import_react3.useState)(null);
-    const [uploadBatches, setUploadBatches] = (0, import_react3.useState)(null);
-    const [uploadBatchOpen, setUploadBatchOpen] = (0, import_react3.useState)(false);
-    const [uploadBatchSrc, setUploadBatchSrc] = (0, import_react3.useState)(() => readBatchSrc());
-    const [retryBusy, setRetryBusy] = (0, import_react3.useState)("");
-    const [uploadHistoryOpen, setUploadHistoryOpen] = (0, import_react3.useState)(false);
-    const [uploadHistory, setUploadHistory] = (0, import_react3.useState)(null);
-    const [batchFilter, setBatchFilter] = (0, import_react3.useState)("all");
-    const [retryProgress, setRetryProgress] = (0, import_react3.useState)(null);
-    const importCancelRef = (0, import_react3.useRef)(false);
-    const [resume, setResume] = (0, import_react3.useState)(() => readXferResume());
-    const [switching, setSwitching] = (0, import_react3.useState)("");
-    const [health, setHealth] = (0, import_react3.useState)(() => ({ ...CLOUD_HEALTH }));
+    const [showKeyField, setShowKeyField] = (0, import_react4.useState)(false);
+    const [acctOpen, setAcctOpen] = (0, import_react4.useState)(false);
+    const [importJob, setImportJob] = (0, import_react4.useState)(null);
+    const [uploadBatches, setUploadBatches] = (0, import_react4.useState)(null);
+    const [uploadBatchOpen, setUploadBatchOpen] = (0, import_react4.useState)(false);
+    const [uploadBatchSrc, setUploadBatchSrc] = (0, import_react4.useState)(() => readBatchSrc());
+    const [retryBusy, setRetryBusy] = (0, import_react4.useState)("");
+    const [uploadHistoryOpen, setUploadHistoryOpen] = (0, import_react4.useState)(false);
+    const [uploadHistory, setUploadHistory] = (0, import_react4.useState)(null);
+    const [batchFilter, setBatchFilter] = (0, import_react4.useState)("all");
+    const [retryProgress, setRetryProgress] = (0, import_react4.useState)(null);
+    const importCancelRef = (0, import_react4.useRef)(false);
+    const [resume, setResume] = (0, import_react4.useState)(() => readXferResume());
+    const [switching, setSwitching] = (0, import_react4.useState)("");
+    const [health, setHealth] = (0, import_react4.useState)(() => ({ ...CLOUD_HEALTH }));
     const healthDot = (() => {
       const st = health.status;
       const color = st === "ok" ? "#22c55e" : st === "offline" || st === "denied" ? "#ef4444" : "#9ca3af";
       const text = st === "ok" ? "\u5DF2\u8FDE\u63A5" + (health.plan ? " \xB7 " + health.plan : "") + (health.daysLeft != null ? " \xB7 \u5269 " + health.daysLeft + " \u5929" : "") : st === "offline" ? "\u8FDE\u4E0D\u4E0A\uFF1A" + (health.lastError || "\u670D\u52A1\u5668\u65E0\u54CD\u5E94") : st === "denied" ? "\u65E0\u6743\u9650\uFF1A" + (health.lastError || "\u9700\u8981\u8BA2\u9605") : st === "local" ? "\u672C\u5730\u6A21\u5F0F" : "\u672A\u68C0\u6D4B";
       return { color, text };
     })();
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const onHealth = /* @__PURE__ */ __name((e) => setHealth({ ...e && e.detail ? e.detail : CLOUD_HEALTH }), "onHealth");
       try {
         window.addEventListener(CLOUD_HEALTH_EVT, onHealth);
@@ -21840,22 +21911,22 @@ ${t("quoteHint")}`,
         }
       };
     }, []);
-    const [vaultPick, setVaultPick] = (0, import_react3.useState)("");
-    const [switchConfirm, setSwitchConfirm] = (0, import_react3.useState)(null);
-    const [xferDlg, setXferDlg] = (0, import_react3.useState)(null);
-    const [pollAuth, setPollAuth] = (0, import_react3.useState)(null);
-    const [pollErr, setPollErr] = (0, import_react3.useState)("");
+    const [vaultPick, setVaultPick] = (0, import_react4.useState)("");
+    const [switchConfirm, setSwitchConfirm] = (0, import_react4.useState)(null);
+    const [xferDlg, setXferDlg] = (0, import_react4.useState)(null);
+    const [pollAuth, setPollAuth] = (0, import_react4.useState)(null);
+    const [pollErr, setPollErr] = (0, import_react4.useState)("");
     const cloudApi2 = /* @__PURE__ */ __name((path) => {
       const base = String(cloudForm && cloudForm.url || "").trim().replace(/\/+$/, "");
       if (!base) return "";
       return base + "/api" + path;
     }, "cloudApi");
-    const [junk, setJunk] = (0, import_react3.useState)(null);
-    const [junkBusy, setJunkBusy] = (0, import_react3.useState)(false);
-    const [junkErr, setJunkErr] = (0, import_react3.useState)("");
-    const [junkConfirm, setJunkConfirm] = (0, import_react3.useState)(null);
-    const [junkLast, setJunkLast] = (0, import_react3.useState)(null);
-    const [archived, setArchived] = (0, import_react3.useState)(null);
+    const [junk, setJunk] = (0, import_react4.useState)(null);
+    const [junkBusy, setJunkBusy] = (0, import_react4.useState)(false);
+    const [junkErr, setJunkErr] = (0, import_react4.useState)("");
+    const [junkConfirm, setJunkConfirm] = (0, import_react4.useState)(null);
+    const [junkLast, setJunkLast] = (0, import_react4.useState)(null);
+    const [archived, setArchived] = (0, import_react4.useState)(null);
     const loadArchived = /* @__PURE__ */ __name(async () => {
       setJunkBusy(true);
       setJunkErr("");
@@ -21910,12 +21981,12 @@ ${t("quoteHint")}`,
         setJunkBusy(false);
       }
     }, "cleanNow");
-    const [autoState, setAutoState] = (0, import_react3.useState)(null);
-    const [autoDry, setAutoDry] = (0, import_react3.useState)(null);
-    const [autoCfg, setAutoCfg] = (0, import_react3.useState)(null);
+    const [autoState, setAutoState] = (0, import_react4.useState)(null);
+    const [autoDry, setAutoDry] = (0, import_react4.useState)(null);
+    const [autoCfg, setAutoCfg] = (0, import_react4.useState)(null);
     const aCfg = autoCfg || { enabled: false, action: "archive", intervalHours: 24, maxPerRun: 200 };
     const setA = /* @__PURE__ */ __name((patch) => setAutoCfg((c) => ({ ...c || aCfg, ...patch })), "setA");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       let alive = true;
       (async () => {
         try {
@@ -21940,9 +22011,9 @@ ${t("quoteHint")}`,
       } catch {
       }
     }, "reloadAutoState");
-    const [deviceAuth, setDeviceAuth] = (0, import_react3.useState)(null);
-    const [deviceErr, setDeviceErr] = (0, import_react3.useState)("");
-    const [deviceBusy, setDeviceBusy] = (0, import_react3.useState)(false);
+    const [deviceAuth, setDeviceAuth] = (0, import_react4.useState)(null);
+    const [deviceErr, setDeviceErr] = (0, import_react4.useState)("");
+    const [deviceBusy, setDeviceBusy] = (0, import_react4.useState)(false);
     const pollLoginUrl = /* @__PURE__ */ __name((pollId) => {
       const base = String(cloudForm && cloudForm.url || memUrl || "").trim().replace(/\/+$/, "");
       if (!base) return "";
@@ -21981,9 +22052,9 @@ ${t("quoteHint")}`,
       setPollAuth(null);
       setPollErr("");
     }, "cancelPollLogin");
-    const [pairCode, setPairCode] = (0, import_react3.useState)("");
-    const [pairBusy, setPairBusy] = (0, import_react3.useState)(false);
-    const [pairErr, setPairErr] = (0, import_react3.useState)("");
+    const [pairCode, setPairCode] = (0, import_react4.useState)("");
+    const [pairBusy, setPairBusy] = (0, import_react4.useState)(false);
+    const [pairErr, setPairErr] = (0, import_react4.useState)("");
     const connectByPairCode = /* @__PURE__ */ __name(async () => {
       setPairErr("");
       const code = String(pairCode || "").trim();
@@ -22038,7 +22109,7 @@ ${t("quoteHint")}`,
         setPairBusy(false);
       }
     }, "connectByPairCode");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (!pollAuth || !pollAuth.pollId) return;
       let alive = true;
       const interval = Math.max(2, Number(pollAuth.interval) || 3) * 1e3;
@@ -22132,7 +22203,7 @@ ${t("quoteHint")}`,
       setDeviceAuth(null);
       setDeviceErr("");
     }, "cancelDeviceLogin");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (!deviceAuth || !deviceAuth.ticket) return;
       let alive = true;
       const interval = Math.max(2, Number(deviceAuth.interval) || 5) * 1e3;
@@ -22316,15 +22387,15 @@ ${t("quoteHint")}`,
         setJunkBusy(false);
       }
     }, "runJunkAction");
-    const [cloudTab, setCloudTab] = (0, import_react3.useState)(() => readCloudConn().mode === "cloud" ? "cloud" : "local");
-    const [merchants, setMerchants] = (0, import_react3.useState)([]);
-    const [mchForm, setMchForm] = (0, import_react3.useState)(() => ({ name: "", domain: "", endpoint: String(readCloudConn().merchantEndpoint || memUrl) }));
-    const [mchBusy, setMchBusy] = (0, import_react3.useState)(false);
-    const [mchErr, setMchErr] = (0, import_react3.useState)("");
-    const [mchSecret, setMchSecret] = (0, import_react3.useState)(null);
-    const [localVault, setLocalVault] = (0, import_react3.useState)(null);
-    const [hostRole, setHostRole] = (0, import_react3.useState)("client");
-    const [vaultList, setVaultList] = (0, import_react3.useState)(null);
+    const [cloudTab, setCloudTab] = (0, import_react4.useState)(() => readCloudConn().mode === "cloud" ? "cloud" : "local");
+    const [merchants, setMerchants] = (0, import_react4.useState)([]);
+    const [mchForm, setMchForm] = (0, import_react4.useState)(() => ({ name: "", domain: "", endpoint: String(readCloudConn().merchantEndpoint || memUrl) }));
+    const [mchBusy, setMchBusy] = (0, import_react4.useState)(false);
+    const [mchErr, setMchErr] = (0, import_react4.useState)("");
+    const [mchSecret, setMchSecret] = (0, import_react4.useState)(null);
+    const [localVault, setLocalVault] = (0, import_react4.useState)(null);
+    const [hostRole, setHostRole] = (0, import_react4.useState)("client");
+    const [vaultList, setVaultList] = (0, import_react4.useState)(null);
     const batchSourceOptions = (Array.isArray(vaultList) ? vaultList : []).map((v) => {
       const r = String(v && (v.root || v.path) || "");
       const label = String(v && v.name || r.replace(/\\/g, "/").split("/").filter(Boolean).pop() || r);
@@ -22332,27 +22403,27 @@ ${t("quoteHint")}`,
     }).filter(Boolean);
     const batchFirst = Array.isArray(uploadBatches) && uploadBatches[0] ? uploadBatches[0] : null;
     const batchTargetName = batchFirst ? String(batchFirst.target || "").replace(/\\/g, "/").split("/").filter(Boolean).pop() || "cloud" : "cloud";
-    const [cloudVaultList, setCloudVaultList] = (0, import_react3.useState)(null);
-    const [cloudVault, setCloudVault] = (0, import_react3.useState)(() => {
+    const [cloudVaultList, setCloudVaultList] = (0, import_react4.useState)(null);
+    const [cloudVault, setCloudVault] = (0, import_react4.useState)(() => {
       try {
         return String(localStorage.getItem("me-cloud-vault") || "default");
       } catch {
         return "default";
       }
     });
-    const [cloudVaultQuota, setCloudVaultQuota] = (0, import_react3.useState)(null);
-    const [cloudDeviceQuota, setCloudDeviceQuota] = (0, import_react3.useState)(null);
-    const [syncInfo, setSyncInfo] = (0, import_react3.useState)(null);
-    const [vaultQuotaError, setVaultQuotaError] = (0, import_react3.useState)("");
-    const [vaultSel, setVaultSel] = (0, import_react3.useState)("");
-    const [dupMode, setDupMode] = (0, import_react3.useState)("skip");
-    const [xfer, setXfer] = (0, import_react3.useState)(null);
-    const [resetOpen, setResetOpen] = (0, import_react3.useState)(false);
-    const [resetInfo, setResetInfo] = (0, import_react3.useState)(null);
-    const [resetInput, setResetInput] = (0, import_react3.useState)("");
-    const [resetAck, setResetAck] = (0, import_react3.useState)(false);
-    const [resetJob, setResetJob] = (0, import_react3.useState)(null);
-    (0, import_react3.useEffect)(() => {
+    const [cloudVaultQuota, setCloudVaultQuota] = (0, import_react4.useState)(null);
+    const [cloudDeviceQuota, setCloudDeviceQuota] = (0, import_react4.useState)(null);
+    const [syncInfo, setSyncInfo] = (0, import_react4.useState)(null);
+    const [vaultQuotaError, setVaultQuotaError] = (0, import_react4.useState)("");
+    const [vaultSel, setVaultSel] = (0, import_react4.useState)("");
+    const [dupMode, setDupMode] = (0, import_react4.useState)("skip");
+    const [xfer, setXfer] = (0, import_react4.useState)(null);
+    const [resetOpen, setResetOpen] = (0, import_react4.useState)(false);
+    const [resetInfo, setResetInfo] = (0, import_react4.useState)(null);
+    const [resetInput, setResetInput] = (0, import_react4.useState)("");
+    const [resetAck, setResetAck] = (0, import_react4.useState)(false);
+    const [resetJob, setResetJob] = (0, import_react4.useState)(null);
+    (0, import_react4.useEffect)(() => {
       let alive = true;
       (async () => {
         try {
@@ -22378,7 +22449,7 @@ ${t("quoteHint")}`,
       } catch {
       }
     }, "loadMerchants");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (cloudTab === "merchant") loadMerchants();
     }, [cloudTab]);
     const registerMerchant = /* @__PURE__ */ __name(async () => {
@@ -22435,15 +22506,15 @@ ${t("quoteHint")}`,
       }
       setMchBusy(false);
     }, "revokeMerchant");
-    const [admOpen, setAdmOpen] = (0, import_react3.useState)(false);
-    const [admStored, setAdmStored] = (0, import_react3.useState)(() => readCloudAdminToken());
-    const [admDraft, setAdmDraft] = (0, import_react3.useState)(() => readCloudAdminToken());
-    const [admBusy, setAdmBusy] = (0, import_react3.useState)("");
-    const [admMsg, setAdmMsg] = (0, import_react3.useState)(null);
-    const [admErr, setAdmErr] = (0, import_react3.useState)("");
-    const [admKeys, setAdmKeys] = (0, import_react3.useState)(null);
-    const [admForm, setAdmForm] = (0, import_react3.useState)({ owner: "", note: "" });
-    const [admSecret, setAdmSecret] = (0, import_react3.useState)("");
+    const [admOpen, setAdmOpen] = (0, import_react4.useState)(false);
+    const [admStored, setAdmStored] = (0, import_react4.useState)(() => readCloudAdminToken());
+    const [admDraft, setAdmDraft] = (0, import_react4.useState)(() => readCloudAdminToken());
+    const [admBusy, setAdmBusy] = (0, import_react4.useState)("");
+    const [admMsg, setAdmMsg] = (0, import_react4.useState)(null);
+    const [admErr, setAdmErr] = (0, import_react4.useState)("");
+    const [admKeys, setAdmKeys] = (0, import_react4.useState)(null);
+    const [admForm, setAdmForm] = (0, import_react4.useState)({ owner: "", note: "" });
+    const [admSecret, setAdmSecret] = (0, import_react4.useState)("");
     const admOwnerOk = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(String(admForm.owner || "").trim());
     const adminFetch = /* @__PURE__ */ __name((path, init = {}) => {
       const raw = typeof globalThis !== "undefined" && globalThis.__meRawFetch || globalThis.fetch;
@@ -22549,9 +22620,9 @@ ${t("quoteHint")}`,
       }
       setAdmBusy("");
     }, "revokeAdmKey");
-    const [cloudConn, setCloudConn] = (0, import_react3.useState)(() => readCloudConn());
-    const [cloudBusy, setCloudBusy] = (0, import_react3.useState)(false);
-    const [cloudTest, setCloudTest] = (0, import_react3.useState)(null);
+    const [cloudConn, setCloudConn] = (0, import_react4.useState)(() => readCloudConn());
+    const [cloudBusy, setCloudBusy] = (0, import_react4.useState)(false);
+    const [cloudTest, setCloudTest] = (0, import_react4.useState)(null);
     const testCloud = /* @__PURE__ */ __name(async () => {
       setCloudBusy(true);
       setCloudTest(null);
@@ -22626,7 +22697,7 @@ ${t("quoteHint")}`,
       } catch {
       }
     }, "startLoginRedirect");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const onGo = /* @__PURE__ */ __name((e) => {
         const want = e && e.detail;
         if (want === "backup") setPage("memory");
@@ -22677,24 +22748,24 @@ ${t("quoteHint")}`,
       if (btn) btn.scrollIntoView({ inline: "center", block: "nearest" });
     }, "gotoPage");
     const secProps = /* @__PURE__ */ __name((id) => ({ hidden: PAGE_OF[id] !== page }), "secProps");
-    const [cfg, setCfg] = (0, import_react3.useState)(null);
-    const [revision, setRevision] = (0, import_react3.useState)(0);
-    const [schema, setSchema] = (0, import_react3.useState)(null);
-    const [form, setForm] = (0, import_react3.useState)(null);
-    const [readonly, setReadonly] = (0, import_react3.useState)(false);
-    const [viaPending, setViaPending] = (0, import_react3.useState)(false);
-    const dirtyRef = (0, import_react3.useRef)(false);
-    const reloadRef = (0, import_react3.useRef)(null);
-    const savedOverlayRef = (0, import_react3.useRef)({});
-    const [dsh, setDsh] = (0, import_react3.useState)(null);
-    const [setupStatus, setSetupStatus] = (0, import_react3.useState)(null);
-    const [err, setErr] = (0, import_react3.useState)("");
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [saved, setSaved] = (0, import_react3.useState)("");
-    const [digestPreview, setDigestPreview] = (0, import_react3.useState)(null);
-    const [routes, setRoutes] = (0, import_react3.useState)(null);
-    const [vc, setVc] = (0, import_react3.useState)(null);
-    const checkVersion = (0, import_react3.useCallback)(async (force, silent = false) => {
+    const [cfg, setCfg] = (0, import_react4.useState)(null);
+    const [revision, setRevision] = (0, import_react4.useState)(0);
+    const [schema, setSchema] = (0, import_react4.useState)(null);
+    const [form, setForm] = (0, import_react4.useState)(null);
+    const [readonly, setReadonly] = (0, import_react4.useState)(false);
+    const [viaPending, setViaPending] = (0, import_react4.useState)(false);
+    const dirtyRef = (0, import_react4.useRef)(false);
+    const reloadRef = (0, import_react4.useRef)(null);
+    const savedOverlayRef = (0, import_react4.useRef)({});
+    const [dsh, setDsh] = (0, import_react4.useState)(null);
+    const [setupStatus, setSetupStatus] = (0, import_react4.useState)(null);
+    const [err, setErr] = (0, import_react4.useState)("");
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [saved, setSaved] = (0, import_react4.useState)("");
+    const [digestPreview, setDigestPreview] = (0, import_react4.useState)(null);
+    const [routes, setRoutes] = (0, import_react4.useState)(null);
+    const [vc, setVc] = (0, import_react4.useState)(null);
+    const checkVersion = (0, import_react4.useCallback)(async (force, silent = false) => {
       if (!silent) setBusy("version");
       try {
         const d = await fetch(API + "/version-check" + (force ? "?force=1" : "")).then((r) => r.json());
@@ -22708,7 +22779,7 @@ ${t("quoteHint")}`,
         if (!silent) setBusy("");
       }
     }, [t]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       checkVersion(false);
       const id = setInterval(() => {
         checkVersion(false, true);
@@ -22722,11 +22793,11 @@ ${t("quoteHint")}`,
         document.removeEventListener("visibilitychange", onVis);
       };
     }, [version2, checkVersion]);
-    const [runSetup, setRunSetup] = (0, import_react3.useState)("");
-    const [toast, setToast] = (0, import_react3.useState)(null);
-    const [appliedPlan, setAppliedPlan] = (0, import_react3.useState)("");
-    const [dirty, setDirty] = (0, import_react3.useState)(false);
-    (0, import_react3.useEffect)(() => {
+    const [runSetup, setRunSetup] = (0, import_react4.useState)("");
+    const [toast, setToast] = (0, import_react4.useState)(null);
+    const [appliedPlan, setAppliedPlan] = (0, import_react4.useState)("");
+    const [dirty, setDirty] = (0, import_react4.useState)(false);
+    (0, import_react4.useEffect)(() => {
       if (cloudTab === "cloud" && String(cloudForm.token || "").trim()) loadCloudPlan();
     }, [cloudTab, cloudForm.token]);
     const isConnected = isCloudUsable(cloudConn) || String(cloudConn.token || "").trim() && cloudConn.mode === "cloud" && !String(cloudConn.lastError || "").trim();
@@ -22770,7 +22841,7 @@ ${t("quoteHint")}`,
       const hit = vaultPickChoices().find((o) => o.value === key);
       return hit ? hit.label : key === "cloud" ? t("cloudVaultEntry") : String(key || "").split(/[\\/]/).filter(Boolean).pop() || "";
     }, "vaultPickLabel");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (!currentVaultKey) return;
       setVaultPick((cur) => {
         const opts = vaultPickChoices();
@@ -22780,7 +22851,7 @@ ${t("quoteHint")}`,
         return firstUsable ? firstUsable.value : currentVaultKey;
       });
     }, [currentVaultKey, vaultList, cloudDataActive, cloudVaultList]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (cloudTab !== "cloud" || isConnected) return;
       if (!String(cloudForm.url || "").trim()) {
         setCloudForm((f) => ({ ...f, url: memUrl }));
@@ -23076,7 +23147,7 @@ ${t("quoteHint")}`,
       } catch {
       }
     }, "loadVaults");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       loadVaults();
     }, [cloudForm.mode, cloudForm.url]);
     const transferVault = /* @__PURE__ */ __name(async (dir) => {
@@ -23193,7 +23264,7 @@ ${t("quoteHint")}`,
       clearXferResume();
       setResume(null);
     }, "dropResume");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       refreshResume();
     }, []);
     const switchLocalVaultLegacy = /* @__PURE__ */ __name(async (path2) => {
@@ -23664,17 +23735,17 @@ ${t("quoteHint")}`,
       } catch {
       }
     }, "disconnectCloud");
-    const scrollRef = (0, import_react3.useRef)(null);
-    const scrollTopRef = (0, import_react3.useRef)(0);
+    const scrollRef = (0, import_react4.useRef)(null);
+    const scrollTopRef = (0, import_react4.useRef)(0);
     const onScroll = /* @__PURE__ */ __name((e) => {
       scrollTopRef.current = e.currentTarget.scrollTop;
     }, "onScroll");
-    (0, import_react3.useLayoutEffect)(() => {
+    (0, import_react4.useLayoutEffect)(() => {
       const el = scrollRef.current;
       if (!el) return;
       if (Math.abs(el.scrollTop - scrollTopRef.current) > 1) el.scrollTop = scrollTopRef.current;
     });
-    const toastTimer = (0, import_react3.useRef)(null);
+    const toastTimer = (0, import_react4.useRef)(null);
     const notify = /* @__PURE__ */ __name((msg, ok = true) => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
       setToast({ msg, ok });
@@ -23687,7 +23758,7 @@ ${t("quoteHint")}`,
       } catch {
       }
     }, "notifyAcrossRemount");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (!PENDING_TOAST) return;
       const p = PENDING_TOAST;
       PENDING_TOAST = null;
@@ -23759,7 +23830,7 @@ ${t("quoteHint")}`,
       restartAnyway: /* @__PURE__ */ __name(() => tf("vcRestartAnyway", { ver: vc && vc.onDisk || "" }), "restartAnyway")
     };
     const tf = /* @__PURE__ */ __name((k, map) => Object.keys(map).reduce((s, kk) => s.split("{" + kk + "}").join(map[kk]), t(k)), "tf");
-    const load = (0, import_react3.useCallback)(async () => {
+    const load = (0, import_react4.useCallback)(async () => {
       try {
         const [c, ss, b, rt] = await Promise.all([
           fetch(`${API}/config`).then((r) => r.json()).catch(() => null),
@@ -23797,7 +23868,7 @@ ${t("quoteHint")}`,
         setErr(t("adminLoadFail"));
       }
     }, [t]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [version2, load]);
     const set = /* @__PURE__ */ __name((k, v) => {
@@ -23806,10 +23877,10 @@ ${t("quoteHint")}`,
       setAppliedPlan("");
       setForm((f) => ({ ...f ?? {}, [k]: v }));
     }, "set");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       reloadRef.current = load;
     }, [load]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (typeof EventSource === "undefined") return void 0;
       let es = null;
       try {
@@ -25614,11 +25685,11 @@ ${t("quoteHint")}`,
   }
   __name(ConfigPanel, "ConfigPanel");
   function SyncHealthCard({ t, notify }) {
-    const [q, setQ] = (0, import_react3.useState)(null);
-    const [diff, setDiff] = (0, import_react3.useState)(null);
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [last, setLast] = (0, import_react3.useState)(null);
-    const loadQueue = (0, import_react3.useCallback)(async () => {
+    const [q, setQ] = (0, import_react4.useState)(null);
+    const [diff, setDiff] = (0, import_react4.useState)(null);
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [last, setLast] = (0, import_react4.useState)(null);
+    const loadQueue = (0, import_react4.useCallback)(async () => {
       try {
         const r = await fetchLocal("/cloud/queue");
         const d = await r.json().catch(() => null);
@@ -25626,7 +25697,7 @@ ${t("quoteHint")}`,
       } catch {
       }
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       void loadQueue();
     }, [loadQueue]);
     const retry = /* @__PURE__ */ __name(async () => {
@@ -25784,19 +25855,19 @@ ${t("quoteHint")}`,
   }
   __name(SyncHealthCard, "SyncHealthCard");
   function AuditPanel({ t, onReload, version: version2, spaceAll, spaceName, onPickSpace }) {
-    const [pending, setPending] = (0, import_react3.useState)([]);
-    const [rejected, setRejected] = (0, import_react3.useState)([]);
-    const [kindF, setKindF] = (0, import_react3.useState)("all");
-    const [srcF, setSrcF] = (0, import_react3.useState)("all");
-    const [agentF, setAgentF] = (0, import_react3.useState)("all");
-    const [dateF, setDateF] = (0, import_react3.useState)("");
-    const [search, setSearch] = (0, import_react3.useState)("");
-    const [sel, setSel] = (0, import_react3.useState)(/* @__PURE__ */ new Set());
-    const [previewPath, setPreviewPath] = (0, import_react3.useState)(null);
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [toast, setToast] = (0, import_react3.useState)(null);
-    const [tab, setTab] = (0, import_react3.useState)("pending");
-    const [loadErr, setLoadErr] = (0, import_react3.useState)("");
+    const [pending, setPending] = (0, import_react4.useState)([]);
+    const [rejected, setRejected] = (0, import_react4.useState)([]);
+    const [kindF, setKindF] = (0, import_react4.useState)("all");
+    const [srcF, setSrcF] = (0, import_react4.useState)("all");
+    const [agentF, setAgentF] = (0, import_react4.useState)("all");
+    const [dateF, setDateF] = (0, import_react4.useState)("");
+    const [search, setSearch] = (0, import_react4.useState)("");
+    const [sel, setSel] = (0, import_react4.useState)(/* @__PURE__ */ new Set());
+    const [previewPath, setPreviewPath] = (0, import_react4.useState)(null);
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [toast, setToast] = (0, import_react4.useState)(null);
+    const [tab, setTab] = (0, import_react4.useState)("pending");
+    const [loadErr, setLoadErr] = (0, import_react4.useState)("");
     const notify = /* @__PURE__ */ __name((msg, ok = true) => {
       setToast({ msg, ok });
       setTimeout(() => setToast(null), 3e3);
@@ -25831,7 +25902,7 @@ ${t("quoteHint")}`,
         setBusy("");
       }
     }, "promoteSel");
-    const load = (0, import_react3.useCallback)(async () => {
+    const load = (0, import_react4.useCallback)(async () => {
       try {
         const r = await fetch(`${API}/audit/list`).then((x) => x.json());
         if (r && r.ok) {
@@ -25845,7 +25916,7 @@ ${t("quoteHint")}`,
         setLoadErr(String(e && e.message || e));
       }
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [version2, load]);
     const items = (tab === "pending" ? pending : rejected).filter((c) => {
@@ -25859,7 +25930,7 @@ ${t("quoteHint")}`,
       }
       return true;
     });
-    const kindCounts = (0, import_react3.useMemo)(() => {
+    const kindCounts = (0, import_react4.useMemo)(() => {
       const base = tab === "pending" ? pending : rejected;
       const m = { all: 0 };
       (srcF === "conflict" ? base.filter((c) => c.source === "sync-conflict") : base).forEach((c) => {
@@ -25918,13 +25989,13 @@ ${t("quoteHint")}`,
         setBusy("");
       }
     }, "applyStatus");
-    const [bodies, setBodies] = (0, import_react3.useState)({});
-    const [originals, setOriginals] = (0, import_react3.useState)({});
+    const [bodies, setBodies] = (0, import_react4.useState)({});
+    const [originals, setOriginals] = (0, import_react4.useState)({});
     const bodyState = /* @__PURE__ */ __name((p) => bodies[p] || {}, "bodyState");
     const toggled = [...sel];
     const previewCard = items.find((c) => c.path === previewPath) || items[0] || null;
     const previewSt = previewCard ? bodyState(previewCard.path) : {};
-    const fetchBody = (0, import_react3.useCallback)(async (c, status) => {
+    const fetchBody = (0, import_react4.useCallback)(async (c, status) => {
       if (!c || !c.path) return;
       const p = c.path;
       setBodies((b) => ({ ...b, [p]: { loading: true } }));
@@ -25936,13 +26007,13 @@ ${t("quoteHint")}`,
         setBodies((b) => ({ ...b, [p]: { error: String(e && e.message || e) } }));
       }
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const c = previewCard;
       if (!c || bodies[c.path]) return;
       fetchBody(c, c.status || (tab === "pending" ? "pending" : "rejected"));
     }, [previewCard && previewCard.path, tab]);
     const originalTarget = previewCard && previewCard.revision && previewCard.revision.targetPath;
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (!originalTarget || originals[originalTarget]) return;
       let alive = true;
       fetch(`${API}/card?path=${encodeURIComponent(originalTarget)}&status=approved`).then((x) => x.json()).then((r) => {
@@ -26479,35 +26550,35 @@ ${t("quoteHint")}`,
   }
   __name(newsScore, "newsScore");
   function NewsFeedPanel({ t, mode, version: version2 }) {
-    const [items, setItems] = (0, import_react3.useState)([]);
-    const [types, setTypes] = (0, import_react3.useState)([]);
-    const [loading, setLoading] = (0, import_react3.useState)(true);
-    const [fetchedAt, setFetchedAt] = (0, import_react3.useState)(0);
-    const [errors, setErrors] = (0, import_react3.useState)([]);
-    const [feedError, setFeedError] = (0, import_react3.useState)("");
-    const [toast, setToast] = (0, import_react3.useState)(null);
-    const [query, setQuery] = (0, import_react3.useState)(() => newsReadLSString(NEWS_LS_QUERY));
-    const [applied, setApplied] = (0, import_react3.useState)(() => newsReadLSString(NEWS_LS_QUERY).trim());
-    const [type, setType] = (0, import_react3.useState)("");
-    const [lang, setLang] = (0, import_react3.useState)(() => {
+    const [items, setItems] = (0, import_react4.useState)([]);
+    const [types, setTypes] = (0, import_react4.useState)([]);
+    const [loading, setLoading] = (0, import_react4.useState)(true);
+    const [fetchedAt, setFetchedAt] = (0, import_react4.useState)(0);
+    const [errors, setErrors] = (0, import_react4.useState)([]);
+    const [feedError, setFeedError] = (0, import_react4.useState)("");
+    const [toast, setToast] = (0, import_react4.useState)(null);
+    const [query, setQuery] = (0, import_react4.useState)(() => newsReadLSString(NEWS_LS_QUERY));
+    const [applied, setApplied] = (0, import_react4.useState)(() => newsReadLSString(NEWS_LS_QUERY).trim());
+    const [type, setType] = (0, import_react4.useState)("");
+    const [lang, setLang] = (0, import_react4.useState)(() => {
       const v = newsReadView();
       return typeof v.lang === "string" ? v.lang : "zh";
     });
-    const [sort, setSort] = (0, import_react3.useState)(() => newsReadView().sort === "time" ? "time" : "rec");
-    const [prefs, setPrefs] = (0, import_react3.useState)(newsReadPrefs);
-    const [swapping, setSwapping] = (0, import_react3.useState)(false);
-    const [follows, setFollows] = (0, import_react3.useState)([]);
-    const [domainEnum, setDomainEnum] = (0, import_react3.useState)([]);
-    const [followDraft, setFollowDraft] = (0, import_react3.useState)(null);
-    const [followBusy, setFollowBusy] = (0, import_react3.useState)(false);
-    const [followFilter, setFollowFilter] = (0, import_react3.useState)("");
+    const [sort, setSort] = (0, import_react4.useState)(() => newsReadView().sort === "time" ? "time" : "rec");
+    const [prefs, setPrefs] = (0, import_react4.useState)(newsReadPrefs);
+    const [swapping, setSwapping] = (0, import_react4.useState)(false);
+    const [follows, setFollows] = (0, import_react4.useState)([]);
+    const [domainEnum, setDomainEnum] = (0, import_react4.useState)([]);
+    const [followDraft, setFollowDraft] = (0, import_react4.useState)(null);
+    const [followBusy, setFollowBusy] = (0, import_react4.useState)(false);
+    const [followFilter, setFollowFilter] = (0, import_react4.useState)("");
     const notify = /* @__PURE__ */ __name((msg, ok = true) => {
       setToast({ msg, ok });
       setTimeout(() => setToast(null), 3200);
     }, "notify");
-    const touchedRef = (0, import_react3.useRef)(false);
-    const lastQueryRef = (0, import_react3.useRef)(newsReadLSString(NEWS_LS_QUERY).trim());
-    (0, import_react3.useEffect)(() => {
+    const touchedRef = (0, import_react4.useRef)(false);
+    const lastQueryRef = (0, import_react4.useRef)(newsReadLSString(NEWS_LS_QUERY).trim());
+    (0, import_react4.useEffect)(() => {
       const id = setTimeout(() => {
         const q = query.trim();
         setApplied(q);
@@ -26523,15 +26594,15 @@ ${t("quoteHint")}`,
       }, 260);
       return () => clearTimeout(id);
     }, [query]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       newsWriteLS(NEWS_LS_VIEW, { lang, sort });
     }, [lang, sort]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       setSwapping(true);
       const id = setTimeout(() => setSwapping(false), 170);
       return () => clearTimeout(id);
     }, [type, lang, applied, sort]);
-    const load = (0, import_react3.useCallback)(async () => {
+    const load = (0, import_react4.useCallback)(async () => {
       setLoading(true);
       setFeedError("");
       try {
@@ -26552,10 +26623,10 @@ ${t("quoteHint")}`,
         setLoading(false);
       }
     }, [mode, t]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [version2, load]);
-    const loadFollows = (0, import_react3.useCallback)(async () => {
+    const loadFollows = (0, import_react4.useCallback)(async () => {
       try {
         const r = await fetch(API + "/news/follows").then((x) => x.json());
         if (r && r.ok) {
@@ -26565,7 +26636,7 @@ ${t("quoteHint")}`,
       } catch {
       }
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       loadFollows();
     }, [version2, loadFollows]);
     const refresh = /* @__PURE__ */ __name(async () => {
@@ -26940,7 +27011,7 @@ ${t("quoteHint")}`,
   }
   __name(NewsFeedPanel, "NewsFeedPanel");
   function NewsHub({ t, version: version2, onUnreadChange }) {
-    const [mode, setMode] = (0, import_react3.useState)("daily");
+    const [mode, setMode] = (0, import_react4.useState)("daily");
     const sub = mode === "month" ? "newsMonthlySub" : mode === "mine" ? "newsMineSub" : "newsDailySub";
     return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "mc-news", children: [
       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "mc-v5-pagehead", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
@@ -26958,28 +27029,28 @@ ${t("quoteHint")}`,
   }
   __name(NewsHub, "NewsHub");
   function MyNewsPanel({ t, version: version2, onUnreadChange }) {
-    const [items, setItems] = (0, import_react3.useState)([]);
-    const [categories, setCategories] = (0, import_react3.useState)([]);
-    const [counts, setCounts] = (0, import_react3.useState)({ all: 0, unread: 0 });
-    const [query, setQuery] = (0, import_react3.useState)("");
-    const [q, setQ] = (0, import_react3.useState)("");
-    const [category, setCategory] = (0, import_react3.useState)("");
-    const [unreadOnly, setUnreadOnly] = (0, import_react3.useState)(false);
-    const [selectedId, setSelectedId] = (0, import_react3.useState)("");
-    const [detail, setDetail] = (0, import_react3.useState)(null);
-    const [editor, setEditor] = (0, import_react3.useState)(null);
-    const [preview, setPreview] = (0, import_react3.useState)(false);
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [toast, setToast] = (0, import_react3.useState)(null);
+    const [items, setItems] = (0, import_react4.useState)([]);
+    const [categories, setCategories] = (0, import_react4.useState)([]);
+    const [counts, setCounts] = (0, import_react4.useState)({ all: 0, unread: 0 });
+    const [query, setQuery] = (0, import_react4.useState)("");
+    const [q, setQ] = (0, import_react4.useState)("");
+    const [category, setCategory] = (0, import_react4.useState)("");
+    const [unreadOnly, setUnreadOnly] = (0, import_react4.useState)(false);
+    const [selectedId, setSelectedId] = (0, import_react4.useState)("");
+    const [detail, setDetail] = (0, import_react4.useState)(null);
+    const [editor, setEditor] = (0, import_react4.useState)(null);
+    const [preview, setPreview] = (0, import_react4.useState)(false);
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [toast, setToast] = (0, import_react4.useState)(null);
     const notify = /* @__PURE__ */ __name((msg, ok = true) => {
       setToast({ msg, ok });
       setTimeout(() => setToast(null), 2600);
     }, "notify");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const id = setTimeout(() => setQ(query.trim()), 220);
       return () => clearTimeout(id);
     }, [query]);
-    const load = (0, import_react3.useCallback)(async () => {
+    const load = (0, import_react4.useCallback)(async () => {
       const qs = new URLSearchParams();
       if (q) qs.set("q", q);
       if (category) qs.set("category", category);
@@ -26995,7 +27066,7 @@ ${t("quoteHint")}`,
         notify(t("newsSaveFail"), false);
       }
     }, [q, category, unreadOnly, onUnreadChange, t]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [version2, load]);
     const openNews = /* @__PURE__ */ __name(async (item) => {
@@ -27136,7 +27207,7 @@ ${t("quoteHint")}`,
             const group = newsDateGroup(item.date, t);
             const show = group !== lastGroup;
             lastGroup = group;
-            return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_react3.default.Fragment, { children: [
+            return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_react4.default.Fragment, { children: [
               show && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "mc-news-group-label", children: group }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(NewsCard, { item, t, active: selectedId === item.id, onOpen: openNews, onEdit: (x) => openEditor(x), onToggleRead: (x) => setRead(x.id, !x.read), onDelete: deleteItem })
             ] }, item.id);
@@ -27237,15 +27308,15 @@ ${t("quoteHint")}`,
   }
   __name(MyNewsPanel, "MyNewsPanel");
   function RecoverPanel({ t, onReload, version: version2 }) {
-    const [items, setItems] = (0, import_react3.useState)([]);
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [loadErr, setLoadErr] = (0, import_react3.useState)("");
-    const [toast, setToast] = (0, import_react3.useState)(null);
+    const [items, setItems] = (0, import_react4.useState)([]);
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [loadErr, setLoadErr] = (0, import_react4.useState)("");
+    const [toast, setToast] = (0, import_react4.useState)(null);
     const notify = /* @__PURE__ */ __name((msg, ok = true) => {
       setToast({ msg, ok });
       setTimeout(() => setToast(null), 3200);
     }, "notify");
-    const load = (0, import_react3.useCallback)(async () => {
+    const load = (0, import_react4.useCallback)(async () => {
       try {
         const r = await fetch(`${API}/recycle/list`).then((x) => x.json());
         if (r && r.ok) {
@@ -27256,7 +27327,7 @@ ${t("quoteHint")}`,
         setLoadErr(String(e && e.message || e));
       }
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [version2, load]);
     const action = /* @__PURE__ */ __name(async (act, p) => {
@@ -27524,19 +27595,19 @@ ${t("quoteHint")}`,
     ] });
   }, "CardRow");
   function BackupCard({ t, notify }) {
-    const [status, setStatus] = (0, import_react3.useState)(null);
-    const [err, setErr] = (0, import_react3.useState)("");
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [intervalHours, setIntervalHours] = (0, import_react3.useState)("");
-    const [keepDays, setKeepDays] = (0, import_react3.useState)("");
-    const importDbRef = (0, import_react3.useRef)(null);
+    const [status, setStatus] = (0, import_react4.useState)(null);
+    const [err, setErr] = (0, import_react4.useState)("");
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [intervalHours, setIntervalHours] = (0, import_react4.useState)("");
+    const [keepDays, setKeepDays] = (0, import_react4.useState)("");
+    const importDbRef = (0, import_react4.useRef)(null);
     const fmtWhen = /* @__PURE__ */ __name((v) => {
       if (v == null || v === "") return t("backupNever");
       const d = typeof v === "number" ? new Date(v) : new Date(String(v));
       if (Number.isNaN(d.getTime())) return String(v);
       return fmtDate(d.toISOString());
     }, "fmtWhen");
-    const load = (0, import_react3.useCallback)(async () => {
+    const load = (0, import_react4.useCallback)(async () => {
       try {
         const r = await fetch(API + "/backup/status").then((x) => x.json());
         if (!r || !r.ok) {
@@ -27553,7 +27624,7 @@ ${t("quoteHint")}`,
         setErr(t("backupLoadFail"));
       }
     }, [t]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       load();
     }, [load]);
     const saveConfig = /* @__PURE__ */ __name(async (patch) => {
@@ -27745,16 +27816,16 @@ ${t("quoteHint")}`,
   }
   __name(BackupCard, "BackupCard");
   function LibraryAdmin({ t, tab, onReload, version: version2, onOpenCard }) {
-    const [stats, setStats] = (0, import_react3.useState)(null);
-    const [err, setErr] = (0, import_react3.useState)("");
-    const [toast, setToast] = (0, import_react3.useState)(null);
-    const toastTimer = (0, import_react3.useRef)(null);
+    const [stats, setStats] = (0, import_react4.useState)(null);
+    const [err, setErr] = (0, import_react4.useState)("");
+    const [toast, setToast] = (0, import_react4.useState)(null);
+    const toastTimer = (0, import_react4.useRef)(null);
     const notify = /* @__PURE__ */ __name((msg, ok = true) => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
       setToast({ msg, ok });
       toastTimer.current = setTimeout(() => setToast(null), 3200);
     }, "notify");
-    (0, import_react3.useEffect)(() => () => {
+    (0, import_react4.useEffect)(() => () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
     }, []);
     const openCaptureCard = /* @__PURE__ */ __name(async (path, title) => {
@@ -27781,14 +27852,14 @@ ${t("quoteHint")}`,
       }
       notify(t("logsOpenFail") || "\u6253\u4E0D\u5F00\uFF08\u53EF\u80FD\u5DF2\u5220\u9664/\u6539\u540D\uFF09", false);
     }, "openCaptureCard");
-    const [opt, setOpt] = (0, import_react3.useState)(null);
-    const [budget, setBudget] = (0, import_react3.useState)(null);
-    const [captureLog, setCaptureLog] = (0, import_react3.useState)(null);
-    const [logPreview, setLogPreview] = (0, import_react3.useState)(null);
-    const [health, setHealth] = (0, import_react3.useState)(null);
-    const [ledger, setLedger] = (0, import_react3.useState)(null);
-    const [align, setAlign] = (0, import_react3.useState)(null);
-    const runAlign = (0, import_react3.useCallback)(async () => {
+    const [opt, setOpt] = (0, import_react4.useState)(null);
+    const [budget, setBudget] = (0, import_react4.useState)(null);
+    const [captureLog, setCaptureLog] = (0, import_react4.useState)(null);
+    const [logPreview, setLogPreview] = (0, import_react4.useState)(null);
+    const [health, setHealth] = (0, import_react4.useState)(null);
+    const [ledger, setLedger] = (0, import_react4.useState)(null);
+    const [align, setAlign] = (0, import_react4.useState)(null);
+    const runAlign = (0, import_react4.useCallback)(async () => {
       setBusy("align");
       try {
         const r = await fetch(API + "/align").then((x) => x.json());
@@ -27815,10 +27886,10 @@ ${t("quoteHint")}`,
         setBusy("");
       }
     }, "fixWiring");
-    const [agentCards, setAgentCards] = (0, import_react3.useState)([]);
-    const [busy, setBusy] = (0, import_react3.useState)("");
-    const [oneClickCleanupStale, setOneClickCleanupStale] = (0, import_react3.useState)(false);
-    const doBatchMerge = (0, import_react3.useCallback)(async () => {
+    const [agentCards, setAgentCards] = (0, import_react4.useState)([]);
+    const [busy, setBusy] = (0, import_react4.useState)("");
+    const [oneClickCleanupStale, setOneClickCleanupStale] = (0, import_react4.useState)(false);
+    const doBatchMerge = (0, import_react4.useCallback)(async () => {
       if (!opt || !opt.merge || !opt.merge.length) return;
       if (!window.confirm(t("mergeAllConfirm"))) return;
       setBusy("merge");
@@ -27878,7 +27949,7 @@ ${t("quoteHint")}`,
       }
     }
     __name(fetchAll, "fetchAll");
-    const scanOptimize = (0, import_react3.useCallback)(async () => {
+    const scanOptimize = (0, import_react4.useCallback)(async () => {
       setBusy("scan");
       try {
         const r = await fetch(`${API}/optimize`).then((x) => x.json());
@@ -27889,8 +27960,8 @@ ${t("quoteHint")}`,
         setBusy("");
       }
     }, [t]);
-    const [refine, setRefine] = (0, import_react3.useState)(null);
-    const scanRefine = (0, import_react3.useCallback)(async () => {
+    const [refine, setRefine] = (0, import_react4.useState)(null);
+    const scanRefine = (0, import_react4.useCallback)(async () => {
       setBusy("refine");
       try {
         const r = await fetch(`${API}/refine-scan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit: 8 }) }).then((x) => x.json());
@@ -27925,8 +27996,8 @@ ${t("quoteHint")}`,
         setBusy("");
       }
     }, "applyRefine");
-    const [junk, setJunk] = (0, import_react3.useState)(null);
-    const scanJunk = (0, import_react3.useCallback)(async () => {
+    const [junk, setJunk] = (0, import_react4.useState)(null);
+    const scanJunk = (0, import_react4.useCallback)(async () => {
       setBusy("junk");
       try {
         const r = await fetch(`${API}/refine-junk`).then((x) => x.json());
@@ -27958,8 +28029,8 @@ ${t("quoteHint")}`,
         setBusy("");
       }
     }, "purgeJunk");
-    const [goals, setGoals] = (0, import_react3.useState)(null);
-    const scanGoals = (0, import_react3.useCallback)(async () => {
+    const [goals, setGoals] = (0, import_react4.useState)(null);
+    const scanGoals = (0, import_react4.useCallback)(async () => {
       setBusy("goals");
       try {
         const r = await fetch(API + "/refine-goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit: 30 }) }).then((x) => x.json());
@@ -28006,7 +28077,7 @@ ${t("quoteHint")}`,
         setBusy("");
       }
     }, "mergeCluster");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       fetchAll();
     }, [version2]);
     const doMerge = /* @__PURE__ */ __name(async (a, b) => {
@@ -28608,15 +28679,15 @@ ${t("quoteHint")}`,
   }
   __name(copyToClipboard, "copyToClipboard");
   function FeedbackModal({ t, onClose }) {
-    const [text, setText] = (0, import_react3.useState)("");
-    const [diag, setDiag] = (0, import_react3.useState)("");
-    const [version2, setVersion] = (0, import_react3.useState)("");
-    const [loading, setLoading] = (0, import_react3.useState)(true);
-    const [failed, setFailed] = (0, import_react3.useState)(false);
-    const [toast, setToast] = (0, import_react3.useState)("");
-    const [fallback, setFallback] = (0, import_react3.useState)("");
-    const taRef = (0, import_react3.useRef)(null);
-    const toastTimer = (0, import_react3.useRef)(null);
+    const [text, setText] = (0, import_react4.useState)("");
+    const [diag, setDiag] = (0, import_react4.useState)("");
+    const [version2, setVersion] = (0, import_react4.useState)("");
+    const [loading, setLoading] = (0, import_react4.useState)(true);
+    const [failed, setFailed] = (0, import_react4.useState)(false);
+    const [toast, setToast] = (0, import_react4.useState)("");
+    const [fallback, setFallback] = (0, import_react4.useState)("");
+    const taRef = (0, import_react4.useRef)(null);
+    const toastTimer = (0, import_react4.useRef)(null);
     const selectAll = /* @__PURE__ */ __name(() => {
       const el = taRef.current;
       if (el) {
@@ -28632,7 +28703,7 @@ ${t("quoteHint")}`,
       if (toastTimer.current) clearTimeout(toastTimer.current);
       toastTimer.current = setTimeout(() => setToast(""), 2400);
     }, "notify");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       let alive = true;
       fetch(API + "/diagnostics").then((r) => r.json()).then((d) => {
         if (!alive) return;
@@ -28649,7 +28720,7 @@ ${t("quoteHint")}`,
         alive = false;
       };
     }, []);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const onKey = /* @__PURE__ */ __name((e) => {
         if (e.key === "Escape") onClose();
       }, "onKey");
@@ -28749,8 +28820,8 @@ ${t("quoteHint")}`,
   }
   __name(FeedbackModal, "FeedbackModal");
   function SupportModal({ t, tab, onTab, onClose, onFeedback, onReplay }) {
-    const [zoom, setZoom] = (0, import_react3.useState)(null);
-    (0, import_react3.useEffect)(() => {
+    const [zoom, setZoom] = (0, import_react4.useState)(null);
+    (0, import_react4.useEffect)(() => {
       if (!zoom) return;
       const onKey = /* @__PURE__ */ __name((e) => {
         if (e.key === "Escape") setZoom(null);
@@ -28845,7 +28916,7 @@ ${t("quoteHint")}`,
   }
   __name(SupportModal, "SupportModal");
   function Onboarding({ t, onDone }) {
-    const [step, setStep] = (0, import_react3.useState)(0);
+    const [step, setStep] = (0, import_react4.useState)(0);
     const repo = "https://github.com/EternalNight996/memory-eternal";
     const steps = [
       { title: t("onboardStep0Title"), body: t("onboardStep0Body") },
@@ -28854,7 +28925,7 @@ ${t("quoteHint")}`,
       { title: t("onboardStep3Title"), body: t("onboardStep3Body") }
     ];
     const last = step === steps.length - 1;
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const onKey = /* @__PURE__ */ __name((e) => {
         if (e.key === "Escape") onDone();
       }, "onKey");
@@ -28924,10 +28995,10 @@ ${t("quoteHint")}`,
   }
   __name(Onboarding, "Onboarding");
   function CardReader({ t, card, query, onClose, onDelete, onFeedback, onNavigate, onTagClick, allCards, onOpenRelated, onKindChange, onSaved }) {
-    const [progress, setProgress] = (0, import_react3.useState)(0);
-    const [copyTip, setCopyTip] = (0, import_react3.useState)("");
-    const [copyTipOk, setCopyTipOk] = (0, import_react3.useState)(true);
-    const [widthMode, setWidthMode] = (0, import_react3.useState)(() => {
+    const [progress, setProgress] = (0, import_react4.useState)(0);
+    const [copyTip, setCopyTip] = (0, import_react4.useState)("");
+    const [copyTipOk, setCopyTipOk] = (0, import_react4.useState)(true);
+    const [widthMode, setWidthMode] = (0, import_react4.useState)(() => {
       try {
         const v = localStorage.getItem("me-read-width");
         return ["narrow", "mid", "wide"].includes(v) ? v : "mid";
@@ -28936,7 +29007,7 @@ ${t("quoteHint")}`,
       }
     });
     const WIDTH_PX = { narrow: 720, mid: 900, wide: 1180 };
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const onKey = /* @__PURE__ */ __name((e) => {
         if (e.key === "Escape") {
           onClose();
@@ -28961,7 +29032,7 @@ ${t("quoteHint")}`,
       setCopyTip(ok ? t("copied") + " \xB7 " + label : t("copyFail"));
       setTimeout(() => setCopyTip(""), 1500);
     }, "copyText");
-    const { meta, body } = (0, import_react3.useMemo)(() => splitFrontmatter(card.text || ""), [card.text]);
+    const { meta, body } = (0, import_react4.useMemo)(() => splitFrontmatter(card.text || ""), [card.text]);
     const metaOf = /* @__PURE__ */ __name((key) => {
       const hit = meta.find(([k]) => String(k).toLowerCase() === key);
       return hit ? hit[1] : "";
@@ -28971,16 +29042,16 @@ ${t("quoteHint")}`,
     const status = String(card.status || metaOf("status") || "approved").toLowerCase();
     const kindColor = KIND_COLORS[kind] || "#6B7280";
     const long = (body || "").length > 460;
-    const cleanBody = (0, import_react3.useMemo)(() => stripRepeatedTitle(body, card.title), [body, card.title]);
-    const readerLead = (0, import_react3.useMemo)(() => {
+    const cleanBody = (0, import_react4.useMemo)(() => stripRepeatedTitle(body, card.title), [body, card.title]);
+    const readerLead = (0, import_react4.useMemo)(() => {
       const summary = cardLead(card);
       if (summary) return summary;
       const line = cleanBody.split(/\r?\n/).map((x) => x.trim()).find((x) => x && !/^#{1,2}\s/.test(x)) || "";
       const s = line.replace(/[#>*_`]/g, "").replace(/\s+/g, " ").trim();
       return s.length > 150 ? s.slice(0, 148) + "\u2026" : s;
     }, [card, cleanBody]);
-    const toc = (0, import_react3.useMemo)(() => tocOfMarkdown(cleanBody), [cleanBody]);
-    const bodyRender = (0, import_react3.useMemo)(() => {
+    const toc = (0, import_react4.useMemo)(() => tocOfMarkdown(cleanBody), [cleanBody]);
+    const bodyRender = (0, import_react4.useMemo)(() => {
       if (!String(cleanBody || "").trim()) return { html: "", empty: true, err: "" };
       try {
         return { html: renderMd(cleanBody), empty: false, err: "" };
@@ -28988,7 +29059,7 @@ ${t("quoteHint")}`,
         return { html: "", empty: false, err: String(e && e.message || e) };
       }
     }, [cleanBody]);
-    const related = (0, import_react3.useMemo)(() => {
+    const related = (0, import_react4.useMemo)(() => {
       const set = new Set(tags);
       return (allCards || []).filter((c) => c.path !== card.path && (c.tags || []).some((x) => set.has(x))).slice(0, 3);
     }, [allCards, card.path, tags.join("|")]);
@@ -29035,15 +29106,15 @@ ${t("quoteHint")}`,
         setSaving(false);
       }
     }, "saveEdit");
-    const [expanded, setExpanded] = (0, import_react3.useState)(true);
-    const [editing, setEditing] = (0, import_react3.useState)(false);
-    const [eTitle, setETitle] = (0, import_react3.useState)("");
-    const [eTags, setETags] = (0, import_react3.useState)("");
-    const [eBody, setEBody] = (0, import_react3.useState)("");
-    const [saving, setSaving] = (0, import_react3.useState)(false);
-    const [saveErr, setSaveErr] = (0, import_react3.useState)("");
-    const readerMainRef = (0, import_react3.useRef)(null);
-    const [activeHeading, setActiveHeading] = (0, import_react3.useState)("");
+    const [expanded, setExpanded] = (0, import_react4.useState)(true);
+    const [editing, setEditing] = (0, import_react4.useState)(false);
+    const [eTitle, setETitle] = (0, import_react4.useState)("");
+    const [eTags, setETags] = (0, import_react4.useState)("");
+    const [eBody, setEBody] = (0, import_react4.useState)("");
+    const [saving, setSaving] = (0, import_react4.useState)(false);
+    const [saveErr, setSaveErr] = (0, import_react4.useState)("");
+    const readerMainRef = (0, import_react4.useRef)(null);
+    const [activeHeading, setActiveHeading] = (0, import_react4.useState)("");
     const scrollToHeading = /* @__PURE__ */ __name((id) => {
       const container = readerMainRef.current;
       if (!container) return;
@@ -29243,25 +29314,25 @@ ${t("quoteHint")}`,
   __name(CardReader, "CardReader");
   function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visible, skin, maxNodes }) {
     const nodeCap = Number(maxNodes) > 0 ? Math.max(60, Math.floor(Number(maxNodes))) : 800;
-    const [segments, setSegments] = (0, import_react3.useState)([]);
-    const [data, setData] = (0, import_react3.useState)(null);
-    const [error, setError] = (0, import_react3.useState)(null);
-    const [loading, setLoading] = (0, import_react3.useState)(false);
+    const [segments, setSegments] = (0, import_react4.useState)([]);
+    const [data, setData] = (0, import_react4.useState)(null);
+    const [error, setError] = (0, import_react4.useState)(null);
+    const [loading, setLoading] = (0, import_react4.useState)(false);
     const flatMode = true;
-    const [flatLevel, setFlatLevel] = (0, import_react3.useState)(null);
-    const [flatAll, setFlatAll] = (0, import_react3.useState)(false);
-    const [flatLoading, setFlatLoading] = (0, import_react3.useState)(false);
-    const [flatError, setFlatError] = (0, import_react3.useState)(null);
-    const fitTrigger = (0, import_react3.useRef)(0);
-    const cacheRef = (0, import_react3.useRef)(null);
+    const [flatLevel, setFlatLevel] = (0, import_react4.useState)(null);
+    const [flatAll, setFlatAll] = (0, import_react4.useState)(false);
+    const [flatLoading, setFlatLoading] = (0, import_react4.useState)(false);
+    const [flatError, setFlatError] = (0, import_react4.useState)(null);
+    const fitTrigger = (0, import_react4.useRef)(0);
+    const cacheRef = (0, import_react4.useRef)(null);
     if (!cacheRef.current) cacheRef.current = createLevelCache(96);
-    const seqRef = (0, import_react3.useRef)(0);
-    const firstLevelMsRef = (0, import_react3.useRef)(0);
-    const segRef = (0, import_react3.useRef)(segments);
+    const seqRef = (0, import_react4.useRef)(0);
+    const firstLevelMsRef = (0, import_react4.useRef)(0);
+    const segRef = (0, import_react4.useRef)(segments);
     segRef.current = segments;
-    const allRef = (0, import_react3.useRef)(all);
-    const statsRef = (0, import_react3.useRef)({ requests: 0, cacheHits: 0, errors: 0, timeouts: 0, lastMs: 0, lastBytes: 0 });
-    const load = (0, import_react3.useCallback)(async (segs, opts = {}) => {
+    const allRef = (0, import_react4.useRef)(all);
+    const statsRef = (0, import_react4.useRef)({ requests: 0, cacheHits: 0, errors: 0, timeouts: 0, lastMs: 0, lastBytes: 0 });
+    const load = (0, import_react4.useCallback)(async (segs, opts = {}) => {
       const target = Array.isArray(segs) ? segs.filter(Boolean) : [];
       const key = (all ? "all|" : "") + pathKey(target);
       if (!opts.force) {
@@ -29323,38 +29394,38 @@ ${t("quoteHint")}`,
         if (seq === seqRef.current) setLoading(false);
       }
     }, [all]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (allRef.current === all) return;
       allRef.current = all;
       cacheRef.current.clear();
       if (active) load([], { force: true });
     }, [all, active, load]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (!active || data || loading) return;
       load([]);
     }, [active, data, loading, load]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (visible && data) fitTrigger.current++;
     }, [visible, data]);
-    const navigate = (0, import_react3.useCallback)((crumb) => {
+    const navigate = (0, import_react4.useCallback)((crumb) => {
       const segs = Array.isArray(crumb) ? crumb : segmentsOf(crumb && crumb.path !== void 0 ? crumb.path : crumb);
       if (pathKey(segs) === pathKey(segRef.current)) return;
       load(segs);
     }, [load]);
-    const drill = (0, import_react3.useCallback)((id) => {
+    const drill = (0, import_react4.useCallback)((id) => {
       if (!id) return;
       load(segRef.current.concat(String(id)));
     }, [load]);
-    const retry = (0, import_react3.useCallback)(() => {
+    const retry = (0, import_react4.useCallback)(() => {
       cacheRef.current.clear();
       const target = error && Array.isArray(error.segments) ? error.segments : segRef.current;
       load(target, { force: true });
     }, [load, error]);
-    const reload = (0, import_react3.useCallback)(async () => {
+    const reload = (0, import_react4.useCallback)(async () => {
       cacheRef.current.clear();
       return load(segRef.current, { force: true });
     }, [load]);
-    const loadFlat = (0, import_react3.useCallback)(async () => {
+    const loadFlat = (0, import_react4.useCallback)(async () => {
       setFlatLoading(true);
       setFlatError(null);
       try {
@@ -29389,10 +29460,10 @@ ${t("quoteHint")}`,
         setFlatLoading(false);
       }
     }, [all, flatAll]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       loadFlat();
     }, [loadFlat]);
-    const del = (0, import_react3.useCallback)(async (path) => {
+    const del = (0, import_react4.useCallback)(async (path) => {
       try {
         const r = await fetch(`${API}/delete?path=${encodeURIComponent(path)}`);
         const d = await r.json();
@@ -29406,7 +29477,7 @@ ${t("quoteHint")}`,
         return false;
       }
     }, [reload, onMutate]);
-    const merge = (0, import_react3.useCallback)(async (paths) => {
+    const merge = (0, import_react4.useCallback)(async (paths) => {
       if (!paths || paths.length < 2) return false;
       try {
         const r = await fetch(`${API}/merge?paths=${encodeURIComponent(paths.join(","))}`).then((x) => x.json());
@@ -29420,7 +29491,7 @@ ${t("quoteHint")}`,
         return false;
       }
     }, [reload, onMutate]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const probe = /* @__PURE__ */ __name(() => {
         const runtime = typeof globalThis.__meGraphRuntime === "function" ? globalThis.__meGraphRuntime() : null;
         return {
@@ -29576,15 +29647,15 @@ ${t("quoteHint")}`,
   }
   __name(GraphBreadcrumb, "GraphBreadcrumb");
   function GraphCanvas({ level, crumbs, onOpen, onDelete, onMerge, onDrill, onNavigate, onRetry, error, loading, t, all, onAllChange, fitTrigger, skin }) {
-    const canvasRef = (0, import_react3.useRef)(null);
-    const wrapRef = (0, import_react3.useRef)(null);
-    const simRef = (0, import_react3.useRef)(null);
-    const fitRef = (0, import_react3.useRef)(null);
-    const resetRef = (0, import_react3.useRef)(null);
+    const canvasRef = (0, import_react4.useRef)(null);
+    const wrapRef = (0, import_react4.useRef)(null);
+    const simRef = (0, import_react4.useRef)(null);
+    const fitRef = (0, import_react4.useRef)(null);
+    const resetRef = (0, import_react4.useRef)(null);
     const items = level && Array.isArray(level.items) ? level.items : EMPTY_ITEMS;
     const rawEdges = level && Array.isArray(level.edges) ? level.edges : EMPTY_ITEMS;
     const levelId = level && level.id || "";
-    const nodes = (0, import_react3.useMemo)(() => items.map((it) => ({
+    const nodes = (0, import_react4.useMemo)(() => items.map((it) => ({
       id: it.id,
       title: it.label || it.id,
       name: it.label || it.id,
@@ -29594,33 +29665,33 @@ ${t("quoteHint")}`,
       count: Number(it.count) || 0,
       type: it.type || "card"
     })), [items]);
-    const edges = (0, import_react3.useMemo)(() => rawEdges.map((e) => ({ source: e.source, target: e.target, type: e.type || "tag", weight: Number(e.weight) || 1 })), [rawEdges]);
-    const tRef = (0, import_react3.useRef)(t);
+    const edges = (0, import_react4.useMemo)(() => rawEdges.map((e) => ({ source: e.source, target: e.target, type: e.type || "tag", weight: Number(e.weight) || 1 })), [rawEdges]);
+    const tRef = (0, import_react4.useRef)(t);
     tRef.current = t;
-    const onOpenRef = (0, import_react3.useRef)(onOpen);
-    (0, import_react3.useEffect)(() => {
+    const onOpenRef = (0, import_react4.useRef)(onOpen);
+    (0, import_react4.useEffect)(() => {
       onOpenRef.current = onOpen;
     }, [onOpen]);
-    const onDeleteRef = (0, import_react3.useRef)(onDelete);
-    (0, import_react3.useEffect)(() => {
+    const onDeleteRef = (0, import_react4.useRef)(onDelete);
+    (0, import_react4.useEffect)(() => {
       onDeleteRef.current = onDelete;
     }, [onDelete]);
-    const onMergeRef = (0, import_react3.useRef)(onMerge);
-    (0, import_react3.useEffect)(() => {
+    const onMergeRef = (0, import_react4.useRef)(onMerge);
+    (0, import_react4.useEffect)(() => {
       onMergeRef.current = onMerge;
     }, [onMerge]);
-    const onDrillRef = (0, import_react3.useRef)(onDrill);
-    (0, import_react3.useEffect)(() => {
+    const onDrillRef = (0, import_react4.useRef)(onDrill);
+    (0, import_react4.useEffect)(() => {
       onDrillRef.current = onDrill;
     }, [onDrill]);
-    const [search, setSearch] = (0, import_react3.useState)("");
-    const [sel, setSel] = (0, import_react3.useState)(null);
-    const [warming, setWarming] = (0, import_react3.useState)(null);
-    const searchRef = (0, import_react3.useRef)("");
-    (0, import_react3.useEffect)(() => {
+    const [search, setSearch] = (0, import_react4.useState)("");
+    const [sel, setSel] = (0, import_react4.useState)(null);
+    const [warming, setWarming] = (0, import_react4.useState)(null);
+    const searchRef = (0, import_react4.useRef)("");
+    (0, import_react4.useEffect)(() => {
       searchRef.current = search.trim().toLowerCase();
     }, [search]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const s = simRef.current;
       if (!s) return;
       const q = search.trim().toLowerCase();
@@ -29638,24 +29709,24 @@ ${t("quoteHint")}`,
         }
       }
     }, [search]);
-    const [filterKind, setFilterKind] = (0, import_react3.useState)("all");
-    const [filterOpen, setFilterOpen] = (0, import_react3.useState)(false);
-    const filterRef = (0, import_react3.useRef)("all");
-    const [filterTag, setFilterTag] = (0, import_react3.useState)("");
-    const tagRef = (0, import_react3.useRef)("");
-    const [timeMode, setTimeMode] = (0, import_react3.useState)(false);
-    const timeRef = (0, import_react3.useRef)(false);
-    const [ctx, setCtx] = (0, import_react3.useState)(null);
-    (0, import_react3.useEffect)(() => {
+    const [filterKind, setFilterKind] = (0, import_react4.useState)("all");
+    const [filterOpen, setFilterOpen] = (0, import_react4.useState)(false);
+    const filterRef = (0, import_react4.useRef)("all");
+    const [filterTag, setFilterTag] = (0, import_react4.useState)("");
+    const tagRef = (0, import_react4.useRef)("");
+    const [timeMode, setTimeMode] = (0, import_react4.useState)(false);
+    const timeRef = (0, import_react4.useRef)(false);
+    const [ctx, setCtx] = (0, import_react4.useState)(null);
+    (0, import_react4.useEffect)(() => {
       filterRef.current = filterKind;
     }, [filterKind]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       tagRef.current = filterTag;
     }, [filterTag]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       timeRef.current = timeMode;
     }, [timeMode]);
-    const allTags = (0, import_react3.useMemo)(() => {
+    const allTags = (0, import_react4.useMemo)(() => {
       const m = /* @__PURE__ */ new Map();
       for (const n of nodes) {
         for (const tg of n.tags || []) {
@@ -29665,7 +29736,7 @@ ${t("quoteHint")}`,
       }
       return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([t0, n0]) => ({ tag: t0, n: n0 }));
     }, [nodes]);
-    const kindStats = (0, import_react3.useMemo)(() => {
+    const kindStats = (0, import_react4.useMemo)(() => {
       const m = {};
       for (const n of nodes) m[n.kind || "other"] = (m[n.kind || "other"] || 0) + (n.type === "planet" ? Math.max(1, n.count || 0) : 1);
       return m;
@@ -29674,11 +29745,11 @@ ${t("quoteHint")}`,
       const q = search.trim().toLowerCase();
       return !!q && !nodes.some((n) => (n.title || n.name || "").toLowerCase().includes(q) || String(n.kind || "").toLowerCase().includes(q) || String(KIND_LABELS[n.kind] || "").toLowerCase().includes(q));
     })();
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const s = simRef.current;
       if (s && s.requestRender) s.requestRender();
     }, [search]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       const s = simRef.current;
       if (!s || !s.render) return;
       try {
@@ -29687,14 +29758,14 @@ ${t("quoteHint")}`,
         warnGraphDrawError(e, "filter/timeDim");
       }
     }, [filterKind, filterTag, timeMode]);
-    const tooltipRef = (0, import_react3.useRef)(null);
-    const [multi, setMulti] = (0, import_react3.useState)([]);
-    const [exportData, setExportData] = (0, import_react3.useState)(null);
-    const [exportFull, setExportFull] = (0, import_react3.useState)(false);
-    const [toast, setToast] = (0, import_react3.useState)(null);
-    const [exportDone, setExportDone] = (0, import_react3.useState)("");
-    const toastTimer = (0, import_react3.useRef)(null);
-    const exportTimer = (0, import_react3.useRef)(null);
+    const tooltipRef = (0, import_react4.useRef)(null);
+    const [multi, setMulti] = (0, import_react4.useState)([]);
+    const [exportData, setExportData] = (0, import_react4.useState)(null);
+    const [exportFull, setExportFull] = (0, import_react4.useState)(false);
+    const [toast, setToast] = (0, import_react4.useState)(null);
+    const [exportDone, setExportDone] = (0, import_react4.useState)("");
+    const toastTimer = (0, import_react4.useRef)(null);
+    const exportTimer = (0, import_react4.useRef)(null);
     const notify = /* @__PURE__ */ __name((msg, ok = true) => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
       setToast({ msg, ok });
@@ -29705,12 +29776,12 @@ ${t("quoteHint")}`,
       if (exportTimer.current) clearTimeout(exportTimer.current);
       exportTimer.current = setTimeout(() => setExportDone(""), 1600);
     }, "markDone");
-    (0, import_react3.useEffect)(() => () => {
+    (0, import_react4.useEffect)(() => () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
       if (exportTimer.current) clearTimeout(exportTimer.current);
     }, []);
-    const nodeById = (0, import_react3.useMemo)(() => nodes.reduce((m, n) => (m[n.id] = n, m), {}), [nodes]);
-    (0, import_react3.useEffect)(() => {
+    const nodeById = (0, import_react4.useMemo)(() => nodes.reduce((m, n) => (m[n.id] = n, m), {}), [nodes]);
+    (0, import_react4.useEffect)(() => {
       const canvas = canvasRef.current;
       if (!canvas || nodes.length === 0) return;
       const ctx2 = canvas.getContext("2d");
@@ -30862,7 +30933,7 @@ ${t("quoteHint")}`,
         }
       };
     }, [items, edges, levelId, skin]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       setSel(null);
       setMulti([]);
       setCtx(null);
@@ -30872,7 +30943,7 @@ ${t("quoteHint")}`,
         s.multi = [];
       }
     }, [levelId]);
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (fitTrigger !== void 0 && fitRef.current) {
         requestAnimationFrame(() => {
           try {
@@ -31211,9 +31282,9 @@ ${t("quoteHint")}`,
   }
   __name(recencyColor, "recencyColor");
   function MultiDD({ label, value = [], options, onChange, placeholder, z = 1200 }) {
-    const [open, setOpen] = (0, import_react3.useState)(false);
-    const [drop, setDrop] = (0, import_react3.useState)({ flip: false, maxH: 240 });
-    const boxRef = (0, import_react3.useRef)(null);
+    const [open, setOpen] = (0, import_react4.useState)(false);
+    const [drop, setDrop] = (0, import_react4.useState)({ flip: false, maxH: 240 });
+    const boxRef = (0, import_react4.useRef)(null);
     const measure = /* @__PURE__ */ __name(() => {
       const el = boxRef.current;
       if (!el) return;
@@ -31224,7 +31295,7 @@ ${t("quoteHint")}`,
       const flip = below < 200 && above > below;
       setDrop({ flip, maxH: Math.max(140, Math.min(320, flip ? above : below)) });
     }, "measure");
-    (0, import_react3.useEffect)(() => {
+    (0, import_react4.useEffect)(() => {
       if (!open) return;
       measure();
       const onDoc = /* @__PURE__ */ __name((e) => {
@@ -31352,6 +31423,482 @@ ${t("quoteHint")}`,
   }
   __name(fmtDate, "fmtDate");
 
+  // src/client/i18n-lang.js
+  var LANG_KEY = "me-ui-lang";
+  var LANG_EVENT = "me-ui-lang";
+  var isLang = /* @__PURE__ */ __name((v) => v === "zh" || v === "en", "isLang");
+  function systemLang() {
+    try {
+      const n = String(typeof navigator !== "undefined" && navigator.language || "").toLowerCase();
+      return n.startsWith("zh") ? "zh" : "en";
+    } catch {
+      return "zh";
+    }
+  }
+  __name(systemLang, "systemLang");
+  function readLangFromUrl(search) {
+    try {
+      const s = search === void 0 ? typeof location !== "undefined" ? location.search : "" : String(search || "");
+      const v = new URLSearchParams(s).get("lang");
+      return isLang(v) ? v : "";
+    } catch {
+      return "";
+    }
+  }
+  __name(readLangFromUrl, "readLangFromUrl");
+  function readLangChoice() {
+    const fromUrl = readLangFromUrl();
+    if (fromUrl) return fromUrl;
+    try {
+      const v = localStorage.getItem(LANG_KEY);
+      return isLang(v) ? v : "";
+    } catch {
+      return "";
+    }
+  }
+  __name(readLangChoice, "readLangChoice");
+  function readLang() {
+    const choice = readLangChoice();
+    return choice || systemLang();
+  }
+  __name(readLang, "readLang");
+  function writeLang(lang) {
+    const next = isLang(lang) ? lang : systemLang();
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {
+    }
+    try {
+      const url = new URL(location.href);
+      if (url.searchParams.get("lang") !== next) {
+        url.searchParams.set("lang", next);
+        history.replaceState(history.state, "", url.toString());
+      }
+    } catch {
+    }
+    try {
+      window.dispatchEvent(new CustomEvent(LANG_EVENT, { detail: next }));
+    } catch {
+    }
+    return next;
+  }
+  __name(writeLang, "writeLang");
+
+  // src/client/i18n-overlay.js
+  var CJK = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/;
+  var SKIP_SELECTOR = '[data-i18n="off"],pre,code,kbd,samp,textarea,input,select,option,script,style,[contenteditable="true"],[contenteditable=""]';
+  var ATTRS = ["title", "aria-label", "placeholder", "alt", "aria-description"];
+  function buildCnEn(ZH2, EN2, extra) {
+    const map = /* @__PURE__ */ new Map();
+    if (extra && typeof extra === "object") {
+      for (const k of Object.keys(extra)) {
+        const v = extra[k];
+        if (typeof k === "string" && typeof v === "string" && k && v && k !== v) map.set(k, v);
+      }
+    }
+    if (ZH2 && EN2) {
+      for (const k of Object.keys(ZH2)) {
+        const z = ZH2[k];
+        const e = EN2[k];
+        if (typeof z !== "string" || typeof e !== "string") continue;
+        if (!z || !e || z === e) continue;
+        if (!CJK.test(z)) continue;
+        if (!map.has(z)) map.set(z, e);
+      }
+    }
+    return map;
+  }
+  __name(buildCnEn, "buildCnEn");
+  function addDicts(map, ZH2, EN2) {
+    if (!map || !ZH2 || !EN2) return map;
+    for (const k of Object.keys(ZH2)) {
+      const z = ZH2[k];
+      const e = EN2[k];
+      if (typeof z !== "string" || typeof e !== "string") continue;
+      if (!z || !e || z === e) continue;
+      if (!CJK.test(z)) continue;
+      if (!map.has(z)) map.set(z, e);
+    }
+    return map;
+  }
+  __name(addDicts, "addDicts");
+  function translateText(raw, map) {
+    if (typeof raw !== "string" || !raw) return null;
+    if (!CJK.test(raw)) return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const hit = map.get(trimmed);
+    if (typeof hit !== "string" || !hit || hit === trimmed) return null;
+    const lead = raw.slice(0, raw.indexOf(trimmed));
+    const tail = raw.slice(raw.indexOf(trimmed) + trimmed.length);
+    return lead + hit + tail;
+  }
+  __name(translateText, "translateText");
+  function installTranslator(opts) {
+    const root2 = opts.root || (typeof document !== "undefined" ? document.body : null);
+    const map = opts.map;
+    const getLang = opts.lang || (() => "zh");
+    const doAttrs = opts.attributes !== false;
+    if (!root2 || typeof MutationObserver === "undefined") {
+      return { refresh() {
+      }, destroy() {
+      }, stats: /* @__PURE__ */ __name(() => ({ nodes: 0, attrs: 0 }), "stats") };
+    }
+    const nodes = /* @__PURE__ */ new Map();
+    const attrs = /* @__PURE__ */ new Map();
+    let destroyed = false;
+    let scheduled = false;
+    const skip = /* @__PURE__ */ __name((el) => {
+      if (!el || el === root2) return false;
+      try {
+        return !!el.closest(SKIP_SELECTOR);
+      } catch {
+        return false;
+      }
+    }, "skip");
+    const visitText = /* @__PURE__ */ __name((node) => {
+      if (destroyed || getLang() === "zh") return;
+      const parent = node.parentElement;
+      if (!parent || skip(parent)) return;
+      const raw = node.nodeValue;
+      const out = translateText(raw, map);
+      if (out === null) return;
+      if (raw === out) return;
+      node.nodeValue = out;
+      nodes.set(node, { original: raw, applied: out });
+    }, "visitText");
+    const visitAttrs = /* @__PURE__ */ __name((el) => {
+      if (destroyed || getLang() === "zh" || !doAttrs) return;
+      if (skip(el)) return;
+      for (const name of ATTRS) {
+        const raw = el.getAttribute && el.getAttribute(name);
+        if (!raw) continue;
+        const out = translateText(raw, map);
+        if (out === null || out === raw) continue;
+        el.setAttribute(name, out);
+        let rec = attrs.get(el);
+        if (!rec) {
+          rec = /* @__PURE__ */ new Map();
+          attrs.set(el, rec);
+        }
+        if (!rec.has(name)) rec.set(name, { original: raw, applied: out });
+      }
+    }, "visitAttrs");
+    const visitTree = /* @__PURE__ */ __name((node) => {
+      if (destroyed || !node) return;
+      if (node.nodeType === 3) {
+        visitText(node);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (skip(node)) return;
+      visitAttrs(node);
+      const walker = document.createTreeWalker(node, 4, {
+        acceptNode(n2) {
+          const p = n2.parentElement;
+          if (p && skip(p)) return 2;
+          return 1;
+        }
+      });
+      let n = walker.nextNode();
+      while (n) {
+        visitText(n);
+        n = walker.nextNode();
+      }
+      if (doAttrs) {
+        let el = node;
+        const all = node.querySelectorAll ? node.querySelectorAll("*") : [];
+        for (let i = 0; i < all.length; i++) visitAttrs(all[i]);
+        if (el) visitAttrs(el);
+      }
+    }, "visitTree");
+    const restore = /* @__PURE__ */ __name(() => {
+      for (const [node, rec] of nodes) {
+        try {
+          if (node.isConnected && node.nodeValue === rec.applied) node.nodeValue = rec.original;
+        } catch {
+        }
+      }
+      nodes.clear();
+      for (const [el, rec] of attrs) {
+        for (const [name, r] of rec) {
+          try {
+            if (el.isConnected && el.getAttribute(name) === r.applied) el.setAttribute(name, r.original);
+          } catch {
+          }
+        }
+      }
+      attrs.clear();
+    }, "restore");
+    const run = /* @__PURE__ */ __name(() => {
+      scheduled = false;
+      if (destroyed) return;
+      if (getLang() === "zh") {
+        restore();
+        return;
+      }
+      visitTree(root2);
+    }, "run");
+    const schedule = /* @__PURE__ */ __name(() => {
+      if (scheduled || destroyed) return;
+      scheduled = true;
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+      else setTimeout(run, 16);
+    }, "schedule");
+    const observer = new MutationObserver((muts) => {
+      if (destroyed) return;
+      if (getLang() === "zh") return;
+      for (const m of muts) {
+        if (m.type === "characterData") {
+          if (m.target.nodeType === 3) visitText(m.target);
+        } else if (m.type === "attributes") {
+          if (m.target.nodeType === 1) visitAttrs(m.target);
+        } else {
+          for (const n of m.addedNodes || []) visitTree(n);
+        }
+      }
+    });
+    try {
+      observer.observe(root2, { childList: true, subtree: true, characterData: true, attributes: doAttrs, attributeFilter: ATTRS });
+    } catch {
+    }
+    schedule();
+    return {
+      refresh: schedule,
+      destroy() {
+        destroyed = true;
+        try {
+          observer.disconnect();
+        } catch {
+        }
+        restore();
+      },
+      stats: /* @__PURE__ */ __name(() => ({ nodes: nodes.size, attrs: attrs.size }), "stats")
+    };
+  }
+  __name(installTranslator, "installTranslator");
+
+  // src/client/i18n-cn-en.js
+  var CN_EN_EXTRA = {
+    // ——— 标点与连接符（拼接型） ———
+    "\uFF1A": ": ",
+    "\uFF08": " (",
+    "\uFF09": ")",
+    "\uFF0C": ", ",
+    "\u3001": ", ",
+    "\uFF1B": "; ",
+    "\u3002": ". ",
+    " \xB7 \u5269 ": " left: ",
+    " \u5929": " days",
+    " \u6761": " items",
+    " \u5F20": " cards",
+    " \u5F20\uFF09": " cards)",
+    " GB\uFF09": " GB)",
+    " KB\uFF09": " KB)",
+    " \u884C / ": " lines / ",
+    " \u7B49 ": " etc. ",
+    " \u5904": " places",
+    "\uFF1A\u6587\u4EF6\u8D85\u8FC7 200MB": ": file exceeds 200MB",
+    "\uFF1A\u4E0D\u662F SQLite \u6570\u636E\u5E93": ": not a SQLite database",
+    "\uFF0C\u5176\u4E2D ": ", of which ",
+    " \u5F20\u63A2\u6D4B\u5931\u8D25": " cards failed probing",
+    "\uFF08\u5DF2\u8FBE\u4E0A\u9650\uFF0C\u5269\u4E0B\u7684\u4E0B\u8F6E\u518D\u63A2\uFF09": " (cap reached; the rest retries next round)",
+    "\uFF08\u9700\u8BA2\u9605\uFF09": " (subscription required)",
+    "/\u6708": " / month",
+    "(\u65E0)": "(none)",
+    "(\u7A7A \u2192 \u8D70\u672C\u673A)": "(empty \u2192 use this machine)",
+    "(\u65E0\u6807\u9898)": "(untitled)",
+    "(\u7A7A\u6807\u9898)": "(untitled)",
+    // ——— 通用状态词 ———
+    "\u672A\u77E5\u539F\u56E0": "unknown reason",
+    "\u672A\u77E5\u9519\u8BEF": "unknown error",
+    "\u6B63\u5E38": "normal",
+    "\u5F02\u5E38": "abnormal",
+    "\u5176\u5B83": "others",
+    "\u79BB\u7EBF": "offline",
+    "\u672A\u6388\u6743": "not authorized",
+    "\u672A\u68C0\u6D4B": "not detected",
+    "\u7A7A": "empty",
+    "\u65E0": "none",
+    "\u9ED8\u8BA4": "default",
+    "\u672C\u5730\u6A21\u5F0F": "local mode",
+    "\u9700\u8981\u8BA2\u9605": "subscription required",
+    "\u670D\u52A1\u5668\u65E0\u54CD\u5E94": "server not responding",
+    // ——— 云端 / 网络 ———
+    "\u4E91\u7AEF\u4E0D\u53EF\u8FBE": "cloud unreachable",
+    "\u2601\uFE0F \u4E91\u7AEF\u4E0D\u53EF\u8FBE\uFF08": "\u2601\uFE0F Cloud unreachable (",
+    "\u2601\uFE0F \u4E91\u7AEF\u6388\u6743\u5DF2\u5931\u6548\uFF1A": "\u2601\uFE0F Cloud authorization expired: ",
+    "\u2601\uFE0F \u4E91\u7AEF\u62D2\u7EDD\uFF1A": "\u2601\uFE0F Cloud rejected: ",
+    "\u2601\uFE0F \u8FDE\u4E0D\u4E0A\u4E91\u7AEF\uFF08": "\u2601\uFE0F Cannot reach cloud (",
+    "\u2601\uFE0F \u8FDE\u4E0D\u4E0A\u4E91\u7AEF\uFF1A": "\u2601\uFE0F Cannot reach cloud: ",
+    "\u8FDE\u4E0D\u4E0A\u670D\u52A1\u5668\uFF1A": "Cannot reach the server: ",
+    "\u8FDE\u4E0D\u4E0A\u670D\u52A1\u7AEF\uFF08": "Cannot reach the server (",
+    "\u8FDE\u4E0D\u4E0A\uFF1A": "Cannot reach: ",
+    "\u7F51\u7EDC\u5931\u8D25\uFF1A": "network failure: ",
+    "\u65E0\u6743\u9650\uFF1A": "permission denied: ",
+    "\u8BFB\u53D6\u4E91\u7AEF\u5931\u8D25 HTTP ": "Reading cloud failed, HTTP ",
+    "\u672C\u5730\u5BFC\u51FA\u5931\u8D25 HTTP ": "Local export failed, HTTP ",
+    "\u4E91\u7AEF\u8FD4\u56DE ": "Cloud returned ",
+    "\u542F\u52A8\u63A2\u6D3B\u5931\u8D25\uFF08HTTP ": "Startup probe failed (HTTP ",
+    "\u542F\u52A8\u63A2\u6D3B\u7F51\u7EDC\u5931\u8D25\uFF1A": "Startup probe network failure: ",
+    "\u8865\u63A8\u5931\u8D25\uFF1A": "Re-push failed: ",
+    "\u5408\u5E76\u5931\u8D25\uFF1A": "Merge failed: ",
+    "\uFF1B\u4E8B\u4EF6\u63A8\u9001\u5931\u8D25\uFF1A": "; event push failed: ",
+    "\uFF08HTTP ": " (HTTP ",
+    "\u670D\u52A1\u7AEF\u53EF\u8FBE\uFF08v": "Server reachable (v",
+    "\uFF08\u672A\u53D6\u5230\uFF09": "(not obtained)",
+    "\uFF08\u5BBF\u4E3B\u672A\u8FD4\u56DE\u539F\u56E0\uFF0C\u8BF7\u68C0\u67E5\u662F\u5426\u6709\u6570\u5B57\u5B57\u6BB5\u4E3A\u7A7A\u6216\u8D85\u51FA\u8303\u56F4\uFF09": " (the host returned no reason; check for empty or out-of-range numeric fields)",
+    "\uFF09\uFF0C\u5F53\u524D\u672A\u767B\u5F55 \u2014\u2014 \u70B9\u300C\u7528 MengBot \u8D26\u53F7\u767B\u5F55\u300D\uFF0C\u6216\u5728\u8BBF\u95EE\u5BC6\u94A5\u91CC\u586B me_ \u5F00\u5934\u7684\u5BC6\u94A5": "), currently signed out \u2014 click \u201CSign in with MengBot\u201D, or fill an me_-prefixed key in the access key field",
+    "\u5DF2\u65AD\u5F00\u4E91\u7AEF\u8FDE\u63A5": "Cloud connection closed",
+    "\u4E91\u7AEF\u51ED\u636E\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55": "Cloud credentials are incomplete; please sign in again",
+    "\u672C\u5730\uFF08\u4E91\u7AEF\u53EF\u5207\u6362\uFF09": "Local (cloud switchable)",
+    "\u5207\u5230\u4E91\u7AEF": "Switch to cloud",
+    "\uFF0C\u5DF2\u5207\u56DE\u672C\u5730\u6A21\u5F0F": ", switched back to local mode",
+    "\uFF0C\u4FDD\u6301\u672C\u5730\u6A21\u5F0F": ", staying in local mode",
+    "\uFF09\uFF0C\u5DF2\u5207\u56DE\u672C\u5730\u6A21\u5F0F": "), switched back to local mode",
+    "\u5F53\u524D\u4E0D\u662F\u4E91\u7AEF\u6A21\u5F0F\uFF0C\u8865\u63A8\u4F1A\u5931\u8D25": "Not in cloud mode: re-push will fail",
+    "\u6B63\u5728\u4F20\u8F93\u4E2D\uFF0C\u7B49\u5B83\u7ED3\u675F\u518D\u5207": "A transfer is running; wait for it to finish before switching",
+    "\u5E93\u6570\u91CF\u5DF2\u8FBE\u672C\u5957\u9910\u4E0A\u9650\uFF08": "Vault count reached this plan\u2019s cap (",
+    " \u2014\u2014 \u5347\u7EA7\u5957\u9910\u53EF\u589E\u52A0\u4E0A\u9650": " \u2014 upgrade the plan to raise the cap",
+    "\u9700\u8981\u5148\u8BA2\u9605\u624D\u80FD\u521B\u5EFA\u4E91\u7AEF\u5E93": "Subscribe first to create a cloud vault",
+    "\u9700\u8981\u8BA2\u9605\u624D\u80FD\u4F7F\u7528\u4E91\u7AEF\u5E93": "Subscription required to use cloud vaults",
+    "\u8BB0\u5FC6\u5E93\u4F4D\u7F6E\uFF08\u4E91\u7AEF\uFF09": "Vault location (cloud)",
+    "\u540A\u9500\u540E\u8BE5\u5546\u6237\u7ACB\u5373\u4E0D\u53EF\u7528\uFF0C\u786E\u5B9A\uFF1F": "Revoking makes this merchant unusable immediately. Continue?",
+    // ——— 对账 / 补推 ———
+    "\u8BFB\u53D6\u961F\u5217\u2026": "Reading queue\u2026",
+    "\u8865\u63A8\u4E2D\u2026": "Re-pushing\u2026",
+    "\u7ACB\u5373\u8865\u63A8": "Re-push now",
+    "\u5BF9\u8D26\u4E2D\u2026": "Reconciling\u2026",
+    "\u5F00\u59CB\u5BF9\u8D26": "Start reconciliation",
+    "\u5931\u8D25\u5F85\u8865\u63A8\uFF1A": "Failed, pending re-push: ",
+    "\u8865\u63A8\u5B8C\u6210\uFF1A\u6210\u529F ": "Re-push done: succeeded ",
+    " \u6761\uFF0C\u4ECD\u5931\u8D25 ": " items, still failing ",
+    "\u4E91\u7AEF\u5F85\u5BA1\u2192\u672C\u5730\u5DF2\u6279\u51C6 ": "Cloud pending \u2192 local approved ",
+    "\u672C\u5730\u5F85\u5BA1\u2192\u4E91\u7AEF\u5DF2\u6279\u51C6 ": "Local pending \u2192 cloud approved ",
+    "\u4E91\u7AEF\u7F3A\u5361 ": "Missing in cloud ",
+    "\u672C\u5730\u5DF2\u6279\u51C6 / \u4E91\u7AEF\u5F85\u5BA1": "Local approved / cloud pending",
+    "\u672C\u5730\u5F85\u5BA1 / \u4E91\u7AEF\u5DF2\u6279\u51C6": "Local pending / cloud approved",
+    "\u4E91\u7AEF\u6CA1\u6709\u8FD9\u5F20\u5361": "This card is not in the cloud",
+    "\u5728\u4E91\u7AEF\u6279\u51C6\u8FD9\u5F20\u5361": "Approve this card in the cloud",
+    "\u5728\u672C\u5730\u6279\u51C6\u8FD9\u5F20\u5361": "Approve this card locally",
+    "\u4E91\u7AEF\u6279\u51C6": "Approve in cloud",
+    "\u672C\u5730\u6279\u51C6": "Approve locally",
+    "\u628A\u8FD9\u4E9B\u5361\u5728\u4E91\u7AEF\u6279\u51C6": "Approve these cards in the cloud",
+    "\u628A\u8FD9\u4E9B\u5361\u5728\u672C\u5730\u6279\u51C6": "Approve these cards locally",
+    "\u628A ": "Align ",
+    " \u5F20\u5361\u5411\u300C\u5DF2\u5BA1\u6838\u300D\u65B9\u5411\u5BF9\u9F50\uFF1F\n": " cards toward \u201Capproved\u201D?\n",
+    "\n\n\u53EA\u6539\u72B6\u6001\uFF0C\u4E0D\u6539\u5185\u5BB9\uFF0C\u4E0D\u5220\u5361\u3002": "\n\nStatus only \u2014 content is untouched and no card is deleted.",
+    "\u5DF2\u5408\u5E76 ": "Merged ",
+    " \u5F20\uFF08\u5931\u8D25 ": " cards (failed ",
+    "\uFF1F\u53EA\u5904\u7406\u81EA\u52A8\u6C89\u6DC0\u7684\u5F85\u5BA1\u539F\u6587\u5361\uFF0C\u4E0D\u6539\u4EBA\u5DE5\u5361\u3002": "? Only auto-captured pending cards are processed; manual cards stay untouched.",
+    // ——— 切换 / 提示 ———
+    "\u5148\u5728\u4E0B\u62C9\u91CC\u9009\u4E00\u4E2A\u5E93": "Pick a vault in the dropdown first",
+    "\u5DF2\u7ECF\u662F\u5F53\u524D\u5E93\u4E86\uFF08\u60F3\u5207\u6362\u8BF7\u5148\u5728\u4E0B\u62C9\u91CC\u9009**\u53E6\u4E00\u4E2A**\uFF09": "This is already the current vault \u2014 pick **another** one in the dropdown to switch",
+    "\u516C/": "pub/",
+    "\u79C1": "priv",
+    " \xB7 \u7A7A": " \xB7 empty",
+    "\u6709(": "has (",
+    "\u5B57\u7B26)": " chars)",
+    "\u7B2C ": "No. ",
+    " \u5F20\uFF1A": " card: ",
+    // ——— 引导页 / 套餐 ———
+    "\u514D\u8D39\u7248": "Free",
+    "\u4E2A\u4EBA\u7248": "Personal",
+    "\u56E2\u961F\u7248": "Team",
+    "\u65D7\u8230\u7248": "Flagship",
+    "\u5546\u6237\u7248": "Merchant",
+    "\u5546\u6237\u65D7\u8230\u7248": "Merchant Flagship",
+    "\u786E\u8BA4\u4E00\u4E0B": "Quick confirm",
+    "\u5148\u6309\u63A8\u8350\u503C\u5F00\u597D\uFF0C\u9A6C\u4E0A\u5C31\u80FD\u7528": "Recommended defaults are already set \u2014 you can use it right away",
+    "\u8BED\u4E49\u53EC\u56DE\uFF1A\u9ED8\u8BA4\u5185\u7F6E\uFF0C\u63A8\u8350\u5347\u7EA7 Ollama": "Semantic recall: built in by default; upgrading to Ollama is recommended",
+    "\u6700\u540E\uFF1A\u5982\u679C\u5B83\u7701\u4E86\u4F60\u65F6\u95F4": "Finally: if it saved you time",
+    "\u8BB0\u5FC6\u6838\u5FC3\uFF08SQLite \u672C\u5730\u5E93\uFF09": "Memory core (local SQLite vault)",
+    "\u81EA\u52A8\u6C89\u6DC0\uFF08\u4F1A\u8BDD\u7ED3\u675F\u81EA\u52A8\u8BB0\u5361\uFF09": "Auto-capture (writes cards when a session ends)",
+    "\u81EA\u52A8\u53EC\u56DE\uFF08\u76F8\u5173\u5386\u53F2\u81EA\u52A8\u5E26\u8FDB\u4E0A\u4E0B\u6587\uFF09": "Auto-recall (relevant history enters context automatically)",
+    "\u6838\u5FC3\u8BB0\u5FC6\u6CE8\u5165\uFF08\u786C\u7EA6\u675F\u6BCF\u6B21\u751F\u6548\uFF09": "Core memory injection (hard constraints applied every turn)",
+    "\u5DE5\u4F5C\u8BB0\u5FC6\uFF08\u4F1A\u8BDD\u8349\u7A3F\u672C\uFF09": "Working memory (per-session scratchpad)",
+    "\u5185\u7F6E\u8BED\u4E49\u53EC\u56DE\uFF08\u96F6\u5B89\u88C5\uFF0C\u6539\u5199\u67E5\u8BE2\u4E5F\u80FD\u641C\u5230\uFF09": "Built-in semantic recall (zero install; rewritten queries still match)",
+    "\u5185\u7F6E\u8BED\u4E49\uFF08\u9ED8\u8BA4\uFF0C\u63A8\u8350\u5148\u8FD9\u6837\uFF09": "Built-in semantics (default; recommended)",
+    "\u96F6\u5B89\u88C5\u3001\u96F6\u7F51\u7EDC\u3001\u96F6\u8D39\u7528\uFF1B\u540C\u4E49\u6269\u5C55\u515C\u5E95\uFF0C\u5F00\u7BB1\u5373\u7528\u3002": "Zero install, zero network, zero cost; synonym expansion as fallback, works out of the box.",
+    "\u672C\u5730 Ollama\uFF08\u6548\u679C\u6700\u597D\uFF0C\u9700\u88C5\u6A21\u578B\uFF09": "Local Ollama (best quality; needs a model)",
+    "bge-m3 \u5411\u91CF\u53EC\u56DE\uFF0C\u6539\u5199\u9898 R@5 80%\uFF1B\u672C\u673A\u9996\u6B21\u4F7F\u7528\u9700\u4E0B\u8F7D\u7EA6 1.2GB \u6A21\u578B\u3002": "bge-m3 vector recall, R@5 80% on rewrites; first use downloads a ~1.2GB model.",
+    "\u63A8\u8350\u5347\u7EA7": "Recommended upgrade",
+    "\u5728\u7EBF API\uFF08\u53EF\u9009\uFF09": "Online API (optional)",
+    "\u4EFB\u4F55 OpenAI \u517C\u5BB9 embedding \u7AEF\u70B9\uFF1B\u6709\u8D39\u7528\u3001\u6570\u636E\u51FA\u672C\u673A\uFF0C\u9002\u5408\u5DF2\u6709\u989D\u5EA6\u7684\u4EBA\u3002": "Any OpenAI-compatible embedding endpoint; costs money and sends data off this machine \u2014 good if you already have credits.",
+    "\u8FDB\u9636": "Advanced",
+    "\u5185\u7F6E\uFF08\u514D\u5B89\u88C5\uFF09": "Built-in (no install)",
+    "\u672C\u5730 Ollama": "Local Ollama",
+    "\u53BB\u6700\u540E\u4E00\u6B65": "Go to the last step",
+    "\u5B8C\u6210\u5E76\u5F00\u59CB\u4F7F\u7528": "Finish and start using",
+    // ——— 杂项 ———
+    "\u8BAF": "news",
+    "\u6A21": "model",
+    "\u54C1": "product",
+    "\u7814": "research",
+    "\u6E90": "source",
+    "\u4E1A": "business",
+    "\u7B56": "strategy",
+    "\u590D\u5236\u5806\u6808": "Copy stack trace",
+    "[memory-eternal] \u8BB0\u5FC6\u9762\u677F\u6E32\u67D3\u5F02\u5E38\uFF08\u5DF2\u515C\u5E95\uFF0C\u4E0D\u518D\u6574\u9875\u767D\u5C4F\uFF09": "[memory-eternal] The memory panel failed to render (contained \u2014 no blank page)",
+    "memory-eternal \u95EE\u9898": "memory-eternal issue",
+    "\u5FAE\u4FE1\u6536\u6B3E\u7801": "WeChat Pay QR",
+    "\u5FAE\u4FE1\u8D5E\u8D4F\u7801": "WeChat tip QR",
+    "\u77E5\u8BC6\u7C7B\u578B:": "Knowledge type:",
+    "\u6280\u80FD\u7C7B\u578B:": "Skill type:",
+    // ——— 残留拼接（源码里带换行/空格的碎片） ———
+    "\uFF08\u5931\u8D25 ": " (failed ",
+    " \u68C0\u6D4B\uFF09": " checks)",
+    "\uFF09\uFF0C\u4E0D\u4ECE ": "), not from ",
+    " \u5F20\u5361\u5411\u300C\u5DF2\u5BA1\u6838\u300D\u65B9\u5411\u5BF9\u9F50\uFF1F\n": " cards toward \u201Capproved\u201D?\n",
+    "\n\n\u53EA\u6539\u72B6\u6001\uFF0C\u4E0D\u6539\u5185\u5BB9\uFF0C\u4E0D\u5220\u5361\u3002": "\n\nStatus only \u2014 content untouched, no card deleted.",
+    // ——— MengBot 凭据类型提示（贴错密钥时给的具体指引） ———
+    "mbo_ \u662F MengBot \u7684 OIDC \u5BA2\u6237\u7AEF\u5BC6\u94A5\uFF08\u53EA\u7ED9\u670D\u52A1\u7AEF\u6362\u4EE4\u724C\u7528\uFF09\uFF0C\u4E0D\u80FD\u5F53\u8BBF\u95EE\u5BC6\u94A5\u586B \u2014\u2014 \u8BF7\u6E05\u7A7A\u8FD9\u4E00\u680F\uFF0C\u70B9\u300C\u7528 MengBot \u8D26\u53F7\u767B\u5F55\u300D": "mbo_ is a MengBot OIDC client secret (server-side token exchange only) and cannot be used as an access key \u2014 clear this field and click \u201CSign in with MengBot\u201D",
+    "mba_ \u662F MengBot \u7BA1\u7406\u5458\u4EE4\u724C\uFF0C\u4E0D\u80FD\u7528\u4E8E\u7B2C\u4E09\u65B9\u63A5\u5165 \u2014\u2014 \u8BF7\u5230 MengBot\u300CAPI\u300D\u9875\u521B\u5EFA mbt_ \u4EE4\u724C": "mba_ is a MengBot admin token and cannot be used for third-party access \u2014 create an mbt_ token on the MengBot \u201CAPI\u201D page",
+    // ——— JSX 文本节点（`>中文<` 形态，渲染层直接命中） ———
+    "MEMORY ETERNAL \xB7 \u9996\u6B21\u4F7F\u7528": "MEMORY ETERNAL \xB7 First run",
+    "\u4E0B\u9762\u8FD9\u4E9B\u4F1A\u9ED8\u8BA4\u5F00\u542F\uFF0C\u5168\u90E8\u672C\u5730\u8FD0\u884C\u3001\u96F6 API \u8D39\u7528\uFF1A": "These are on by default, all local, zero API cost:",
+    "\u4EE5\u540E\u90FD\u80FD\u5728\u300C\u8BBE\u7F6E \u2192 \u8BB0\u5FC6\u300D\u91CC\u5355\u72EC\u5173\u95ED\u3002": "Each of them can be turned off later under Settings \u2192 Memory.",
+    "\u9009 Ollama \u540E\uFF0C\u70B9\u5B8C\u6210\u4F1A\u5F00\u542F\u8BED\u4E49\uFF1B\u9996\u6B21\u4F7F\u7528\u8BF7\u5728\u300C\u8BBE\u7F6E \u2192 \u8BB0\u5FC6 \u2192 \u8BED\u4E49\u53EC\u56DE\u300D\u70B9\u4E00\u6B21\u300C\u7ACB\u5373\u90E8\u7F72\u300D\u3002": "With Ollama selected, finishing turns semantics on; on first use click \u201CDeploy now\u201D once under Settings \u2192 Memory \u2192 Semantic recall.",
+    "\u2713 \u8BB0\u5FC6\u6838\u5FC3\u3001\u81EA\u52A8\u6C89\u6DC0\u3001\u81EA\u52A8\u53EC\u56DE\u3001\u6838\u5FC3\u8BB0\u5FC6\u6CE8\u5165\uFF1A": "\u2713 Memory core, auto-capture, auto-recall, core-memory injection: ",
+    "\u5F00\u542F": "on",
+    "\u2713 \u5DE5\u4F5C\u8BB0\u5FC6\uFF1A": "\u2713 Working memory: ",
+    "\u2713 \u8BED\u4E49\u53EC\u56DE\uFF1A": "\u2713 Semantic recall: ",
+    "\u8BA9\u66F4\u591A\u4EBA\u53D1\u73B0": "Help others find it",
+    "\u5907\u4EFD + \u4E8C\u6B21\u5F00\u53D1": "Backup + build on it",
+    "\u4E24\u4E2A\u90FD\u662F\u53EF\u9009\u64CD\u4F5C\uFF1B\u4E0D\u70B9\u4E5F\u5B8C\u5168\u4E0D\u5F71\u54CD\u4F7F\u7528": "Both are optional \u2014 skipping them does not affect anything",
+    "\u4E0A\u4E00\u6B65": "Back",
+    "\u7A0D\u540E": "Later",
+    "\u5DF2\u8FDE\u63A5": "Connected",
+    "\u65AD\u5F00\u8FDE\u63A5": "Disconnect",
+    "\u4E91\u7AEF\u53EF\u8FBE\uFF0C\u5C1A\u672A\u542F\u7528": "Cloud reachable, not enabled yet",
+    "\u26A0 \u63D2\u4EF6\u5DF2\u66F4\u65B0\uFF0C\u4F46\u5BBF\u4E3B\u8FD8\u5728\u8DD1\u65E7\u7248\u672C": "\u26A0 The plugin was updated, but the host is still running the old version",
+    "\xB7 \u8FD0\u884C\u7248\u672C": "\xB7 running version",
+    "\u5B8C\u5168\u9000\u51FA DSH": "Quit DSH completely",
+    "\u53BB\u8BA2\u9605 \u2192": "Subscribe \u2192",
+    "\u2601\uFE0F \u4E91\u7AEF\u672A\u6388\u6743": "\u2601\uFE0F Cloud not authorized",
+    "\u{1FA7A} \u540C\u6B65\u5065\u5EB7": "\u{1FA7A} Sync health",
+    "\u961F\u5217\u4E3A\u7A7A\u3002\u5199\u5361\u63A8\u9001\u5931\u8D25\u65F6\u4F1A\u81EA\u52A8\u8FDB\u8FD9\u4E2A\u961F\u5217\uFF0C\u7F51\u7EDC\u6062\u590D\u540E\u8865\u63A8\u5373\u53EF\u3002": "The queue is empty. Failed card pushes land here automatically; re-push once the network is back.",
+    "\u672C\u5730\u4E0E\u4E91\u7AEF\u72B6\u6001\u5BF9\u8D26": "Reconcile local and cloud state",
+    "\u53EA\u8BFB\u68C0\u67E5\uFF1A\u4E0D\u5199\u5E93\u3001\u4E0D\u5199\u4E91\u7AEF\u3002\u8BF7\u6C42\u91CF\u8DDF\u5DEE\u5F02\u6761\u6570\u6210\u6B63\u6BD4\uFF0C\u4E0D\u8DDF\u5E93\u5927\u5C0F\u6210\u6B63\u6BD4\u3002": "Read-only check: writes neither the local vault nor the cloud. The request count scales with the number of differences, not the vault size.",
+    "\u6CA1\u6709\u72B6\u6001\u5DEE\u5F02\u3002": "No state differences.",
+    "\u5408\u5E76\u65B9\u5411\u53EA\u5411\u300C\u5DF2\u5BA1\u6838\u300D\u6536\u655B\uFF1B\u4E91\u7AEF\u7F3A\u5361\u4E0D\u4F1A\u81EA\u52A8\u4E0A\u4F20\uFF0C\u9700\u8981\u5728\u4E0A\u4F20\u533A\u5355\u72EC\u5904\u7406\u3002": "Merging only converges toward \u201Capproved\u201D; cards missing in the cloud are never auto-uploaded \u2014 handle them in the upload section.",
+    "\u6253\u8D4F\u5B8C\u5168\u81EA\u613F\uFF0C\u4E0D\u5F71\u54CD\u4EFB\u4F55\u529F\u80FD\uFF1B\u63D2\u4EF6\u672C\u4F53\u59CB\u7EC8\u5F00\u6E90\u514D\u8D39\uFF08MIT\uFF09\u3002": "Tips are entirely voluntary and change nothing; the plugin itself stays open source and free (MIT).",
+    "\u5148\u5BA1\u540E\u5165": "review first",
+    "\u53EA\u53EC\u56DE\u76F8\u5173\u5C0F\u5757": "only relevant chunks recalled",
+    "\u6709\u7528": "useful",
+    "\u8BB0\u5FC6\u9762\u677F\u6E32\u67D3\u51FA\u9519": "The memory panel failed to render",
+    "\u8C03\u7528\u5806\u6808\uFF08\u70B9\u6B64\u6298\u53E0\uFF09": "Stack trace (click to collapse)",
+    "\u7EC4\u4EF6\u6808": "Component stack",
+    "\u5DF2\u7ECF\u515C\u5E95\u4F4F\uFF0C\u4E0D\u4F1A\u518D\u6574\u9875\u767D\u5C4F\u3002\u70B9\u300C\u91CD\u65B0\u52A0\u8F7D\u300D\u53EF\u6062\u590D\uFF1B\u53CD\u590D\u51FA\u73B0\u8BF7\u628A\u4E0A\u9762\u7684\u5806\u6808\u4E00\u8D77\u8D34\u51FA\u6765\u3002": "The error was contained \u2014 no blank page. Click \u201CReload\u201D to recover; if it keeps happening, paste the stack trace above.",
+    "\u91CD\u65B0\u52A0\u8F7D": "Reload",
+    "\u6781\u7B80\u7248\u4E0E\u5F53\u524D\u9875\u9762\u7248\u672C\u4E0D\u5339\u914D": "The minimal build does not match this page version",
+    "\u8BF7\u5237\u65B0\u9875\u9762\uFF1B\u4ECD\u7136\u5982\u6B64\u8BF4\u660E\u5B89\u88C5\u5305\u91CC\u7684 web/app.js \u4E0E web/minimal.js \u4E0D\u662F\u540C\u4E00\u6B21\u6784\u5EFA\u3002": "Refresh the page; if it persists, web/app.js and web/minimal.js in the install came from different builds.",
+    "\u6781\u7B80\u7248\u6CA1\u80FD\u52A0\u8F7D": "The minimal build failed to load",
+    "\u754C\u9762\u4EE3\u7801\uFF08web/minimal.js\uFF09\u7F3A\u5931\uFF0C\u91CD\u88C5\u6216\u91CD\u65B0\u6784\u5EFA\u5373\u53EF\u3002": "The UI code (web/minimal.js) is missing \u2014 reinstall or rebuild.",
+    "\u5207\u56DE\u7ECF\u5178\u7248": "Back to Classic",
+    "\u6B63\u5728\u52A0\u8F7D\u6781\u7B80\u7248\u2026": "Loading the minimal build\u2026"
+  };
+
   // src/web/index.jsx
   var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
   window.__ME_ClassicKit = {
@@ -31372,16 +31919,7 @@ ${t("quoteHint")}`,
     putShellCache,
     readShellCache
   };
-  window.__ME_React = import_react4.default;
-  function initialLang() {
-    try {
-      const q = new URLSearchParams(window.location.search).get("lang");
-      if (q === "zh" || q === "en") return q;
-    } catch {
-    }
-    return typeof navigator !== "undefined" && String(navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
-  }
-  __name(initialLang, "initialLang");
+  window.__ME_React = import_react5.default;
   function loadScript(src) {
     return new Promise((resolve) => {
       const s = document.createElement("script");
@@ -31418,21 +31956,35 @@ ${t("quoteHint")}`,
   }
   __name(chunkCandidates, "chunkCandidates");
   function WebApp() {
-    const [lang, setLang] = (0, import_react4.useState)(initialLang);
-    const [mode, setMode] = (0, import_react4.useState)(readUiMode);
-    (0, import_react4.useEffect)(() => {
+    const [lang, setLang] = (0, import_react5.useState)(readLang);
+    const [mode, setMode] = (0, import_react5.useState)(readUiMode);
+    (0, import_react5.useEffect)(() => {
       const onMsg = /* @__PURE__ */ __name((e) => {
         const d = e && e.data;
-        if (d && d.source === "memory-eternal" && d.type === "locale" && (d.lang === "zh" || d.lang === "en")) setLang(d.lang);
+        if (d && d.source === "memory-eternal" && d.type === "locale" && (d.lang === "zh" || d.lang === "en")) {
+          if (readLangChoice()) return;
+          setLang((cur) => cur === d.lang ? cur : d.lang);
+        }
       }, "onMsg");
       window.addEventListener("message", onMsg);
       return () => window.removeEventListener("message", onMsg);
     }, []);
-    const switchMode = (0, import_react4.useCallback)((next) => {
+    (0, import_react5.useEffect)(() => {
+      const onLang = /* @__PURE__ */ __name((e) => {
+        const v = e && e.detail;
+        if (v === "zh" || v === "en") setLang((cur) => cur === v ? cur : v);
+      }, "onLang");
+      window.addEventListener(LANG_EVENT, onLang);
+      return () => window.removeEventListener(LANG_EVENT, onLang);
+    }, []);
+    const switchLang = (0, import_react5.useCallback)((next) => {
+      setLang(writeLang(next));
+    }, []);
+    const switchMode = (0, import_react5.useCallback)((next) => {
       const applied = writeUiMode(next);
       setMode((cur) => cur === applied ? cur : applied);
     }, []);
-    (0, import_react4.useEffect)(() => {
+    (0, import_react5.useEffect)(() => {
       const onPop = /* @__PURE__ */ __name(() => {
         const m = readUiMode();
         setMode((cur) => cur === m ? cur : m);
@@ -31448,11 +32000,37 @@ ${t("quoteHint")}`,
         window.removeEventListener("me-ui-mode", onMode);
       };
     }, []);
-    const t = (0, import_react4.useMemo)(() => (key) => (lang === "zh" ? ZH : EN)[key] ?? ZH[key] ?? key, [lang]);
+    const t = (0, import_react5.useMemo)(() => {
+      const dict = lang === "zh" ? ZH : EN;
+      return (key) => dict[key] ?? ZH[key] ?? key;
+    }, [lang]);
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-    const [Minimal, setMinimal] = (0, import_react4.useState)(() => typeof window !== "undefined" && window.__MX_Minimal || null);
-    const [chunkState, setChunkState] = (0, import_react4.useState)("idle");
-    (0, import_react4.useEffect)(() => {
+    const cnEn = (0, import_react5.useMemo)(() => buildCnEn(ZH, EN, CN_EN_EXTRA), []);
+    const translatorRef = (0, import_react5.useRef)(null);
+    (0, import_react5.useEffect)(() => {
+      window.__ME_i18nAddDict = (zh, en) => {
+        addDicts(cnEn, zh, en);
+        if (translatorRef.current) translatorRef.current.refresh();
+      };
+      return () => {
+        try {
+          delete window.__ME_i18nAddDict;
+        } catch {
+        }
+      };
+    }, [cnEn]);
+    (0, import_react5.useEffect)(() => {
+      if (typeof document === "undefined") return void 0;
+      const tr = installTranslator({ root: document.body, map: cnEn, lang: /* @__PURE__ */ __name(() => lang, "lang") });
+      translatorRef.current = tr;
+      return () => {
+        translatorRef.current = null;
+        tr.destroy();
+      };
+    }, [lang, cnEn]);
+    const [Minimal, setMinimal] = (0, import_react5.useState)(() => typeof window !== "undefined" && window.__MX_Minimal || null);
+    const [chunkState, setChunkState] = (0, import_react5.useState)("idle");
+    (0, import_react5.useEffect)(() => {
       if (mode !== "minimal" || Minimal) return void 0;
       let dead = false;
       setChunkState("loading");
@@ -31484,7 +32062,7 @@ ${t("quoteHint")}`,
       };
     }, [mode, Minimal]);
     if (mode === "minimal") {
-      if (Minimal) return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Minimal, { lang, uiMode: "minimal", onSwitchUiMode: switchMode });
+      if (Minimal) return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Minimal, { lang, uiMode: "minimal", onSwitchUiMode: switchMode, onSwitchLang: switchLang });
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { style: { minHeight: "40vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, font: "13px/1.6 system-ui, Segoe UI, sans-serif", color: "#9aa7b4" }, children: chunkState === "error" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("b", { style: { color: "#e6edf3" }, children: "\u6781\u7B80\u7248\u6CA1\u80FD\u52A0\u8F7D" }),
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "\u754C\u9762\u4EE3\u7801\uFF08web/minimal.js\uFF09\u7F3A\u5931\uFF0C\u91CD\u88C5\u6216\u91CD\u65B0\u6784\u5EFA\u5373\u53EF\u3002" }),
@@ -31495,7 +32073,7 @@ ${t("quoteHint")}`,
         }, style: { marginTop: 4, padding: "5px 12px", borderRadius: 8, border: "1px solid #3a4450", background: "transparent", color: "#e6edf3", cursor: "pointer" }, children: "\u5207\u56DE\u7ECF\u5178\u7248" })
       ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "\u6B63\u5728\u52A0\u8F7D\u6781\u7B80\u7248\u2026" }) });
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(MemoryLibrary, { t, inModal: false, uiMode: mode, onSwitchUiMode: switchMode, uiLang: lang });
+    return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(MemoryLibrary, { t, inModal: false, uiMode: mode, onSwitchUiMode: switchMode, uiLang: lang, onSwitchLang: switchLang });
   }
   __name(WebApp, "WebApp");
   var root = (0, import_client.createRoot)(document.getElementById("root"));
