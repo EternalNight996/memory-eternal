@@ -26,6 +26,8 @@ import { versionCardState } from './version-state.js'
 // 两套模板（本文件 / minimal.tsx）共用这一份状态与首屏缓存，切换时不重新拉数据。
 import { uiState, patchUiState, putShellCache } from './ui-mode.js'
 import { UiModeSwitch } from './ui-switch.jsx'
+// 界面语言切换（issue #73）：与 ui-switch 同一套内联样式，两套模板共用。
+import { LangSwitch } from './lang-switch.js'
 // issue #55：卡片时间一律按运行环境本地时区显示（DB 里存的是 UTC ISO，不能直接 slice）
 import { localDateKey, localDateTime, localClock, toLocalDate } from './datetime.js'
 // 「反馈异常」纯函数层（与宿主/独立 web 共用同一套脱敏与预填逻辑）
@@ -2240,6 +2242,8 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   starAskNever: '不再提示',
   tabConfig: '记忆配置',
   configPageSub: '写入、路由、审核与服务的本地配置',
+  uiLangLabel: '界面语言',
+  uiLangHint: '切换界面语言：中文 / English。切换不刷新页面、不改数据、不丢当前搜索；选择会被记住（?lang= 与 localStorage）',
   uiModeLabel: '界面模式',
   uiModeClassic: '经典版',
   uiModeMinimal: '极简版',
@@ -3854,6 +3858,8 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   starAskNever: "Don't ask again",
   tabConfig: 'Memory Config',
   configPageSub: 'Local write, routing, audit and service settings',
+  uiLangLabel: 'UI language',
+  uiLangHint: 'Switch the UI language between Chinese and English. Switching does not reload the page, touch data or drop your search; the choice is remembered (?lang= and localStorage)',
   uiModeLabel: 'UI mode',
   uiModeClassic: 'Classic',
   uiModeMinimal: 'Minimal',
@@ -7677,7 +7683,7 @@ const CLOUD_DOMAINS_FALLBACK = { memUrl: 'https://mem.mengbot.com.cn', accountsU
  */
 let cloudDomainsRef = { ...CLOUD_DOMAINS_FALLBACK }
 
-function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLang }) {
+function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLang, onSwitchLang }) {
   // 极简版切换：uiMode / onSwitchUiMode 由入口（src/web/index.jsx）注入——
   // 两套模板都只是「被挂载的一方」，谁能切谁由入口决定，组件内部不自己改路由。
   const mode = uiMode === 'minimal' ? 'minimal' : 'classic'
@@ -8762,6 +8768,14 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
           {onSwitchUiMode && (
             <span style={{ marginLeft: 4, flex: 'none' }} title={t('uiModeHint')} aria-label={t('uiModeLabel')}>
               <UiModeSwitch mode={mode} onSwitch={onSwitchUiMode} lang={lang} hint={t('uiModeHint')} />
+            </span>
+          )}
+          {/* issue #73：语言切换就放在「经典版 / 极简版」旁边 —— 同属「换个看法」的入口，
+              用户不用去设置里翻。只有入口注入了 onSwitchLang 才显示（宿主内嵌那一版语言
+              由 DSH 系统设置决定，不在这里抢）。 */}
+          {onSwitchLang && (
+            <span style={{ marginLeft: 4, flex: 'none' }} title={t('uiLangHint')} aria-label={t('uiLangLabel')}>
+              <LangSwitch lang={lang} onSwitch={onSwitchLang} hint={t('uiLangHint')} />
             </span>
           )}
           {/* 宿主空间切换器（业主指定的位置：顶栏）：全部 / 公共 / 各宿主空间。

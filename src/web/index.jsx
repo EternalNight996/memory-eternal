@@ -11,13 +11,19 @@
 // 语言判定：URL ?lang=（DSH 内嵌 iframe 由 client 壳传入，首屏即正确；后续
 // 语言变化经 postMessage 实时推送）> navigator.language（独立浏览器访问兜底）。
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   MemoryLibrary, ZH, EN,
   CardRow, GraphView, CardsSkeleton, CSS as CLASSIC_CSS, getApiTarget, stripRepeatedTitle,
 } from '../client/index.tsx'
 import { readUiMode, writeUiMode, uiState, patchUiState, putShellCache, readShellCache } from '../client/ui-mode.js'
+// 界面语言（issue #73）：URL(?lang=) > localStorage(me-ui-lang 手动选择) > navigator.language。
+// 手动选过之后，DSH 系统语言再变化不会把用户改回去（见 i18n-lang.js 的优先级说明）。
+import { readLang, writeLang, readLangChoice, LANG_EVENT } from '../client/i18n-lang.js'
+// 渲染层英文补丁：反查字典 + 额外表，把「没走 t() 的硬编码中文」在显示阶段替换掉。
+import { buildCnEn, addDicts, installTranslator } from '../client/i18n-overlay.js'
+import { CN_EN_EXTRA } from '../client/i18n-cn-en.js'
 import { renderMd, splitFrontmatter } from '../client/markdown.js'
 import brandIcon from '../../assets/icon.png'
 
@@ -33,14 +39,6 @@ window.__ME_ClassicKit = {
 window.__ME_React = React
 // 注意：这里**不要** import MinimalLibrary。极简版是独立 chunk（web/minimal.js），
 // 只在切到极简版时才动态加载 —— 经典版用户不该为它付下载与解析成本（见 docs/PERF.md）。
-
-function initialLang() {
-  try {
-    const q = new URLSearchParams(window.location.search).get('lang')
-    if (q === 'zh' || q === 'en') return q
-  } catch {}
-  return (typeof navigator !== 'undefined' && String(navigator.language || '').toLowerCase().startsWith('zh')) ? 'zh' : 'en'
-}
 
 /**
  * 加载一个 <script>，返回是否 load 成功（不抛异常、不 block）。
@@ -86,18 +84,29 @@ async function chunkCandidates() {
 }
 
 function WebApp() {
-  const [lang, setLang] = useState(initialLang)
+  const [lang, setLang] = useState(readLang)
   // 模式：首屏按 URL > localStorage > 默认 算一次；之后由分段控件驱动
   const [mode, setMode] = useState(readUiMode)
-  // client 壳在 DSH 系统语言切换时经 postMessage 推送 { source, type: 'locale', lang }
+  // client 壳在 DSH 系统语言切换时经 postMessage 推送 { source, type: 'locale', lang }。
+  // issue #73：用户手动点过「中文 / English」之后就不再跟随宿主 —— 否则刚切完又被系统语言拽回去。
   useEffect(() => {
     const onMsg = (e) => {
       const d = e && e.data
-      if (d && d.source === 'memory-eternal' && d.type === 'locale' && (d.lang === 'zh' || d.lang === 'en')) setLang(d.lang)
+      if (d && d.source === 'memory-eternal' && d.type === 'locale' && (d.lang === 'zh' || d.lang === 'en')) {
+        if (readLangChoice()) return
+        setLang((cur) => (cur === d.lang ? cur : d.lang))
+      }
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
   }, [])
+  // 顶栏分段控件换语言（同一页多实例 / 极简版 chunk 也能跟着）
+  useEffect(() => {
+    const onLang = (e) => { const v = e && e.detail; if (v === 'zh' || v === 'en') setLang((cur) => (cur === v ? cur : v)) }
+    window.addEventListener(LANG_EVENT, onLang)
+    return () => window.removeEventListener(LANG_EVENT, onLang)
+  }, [])
+  const switchLang = useCallback((next) => { setLang(writeLang(next)) }, [])
 
   const switchMode = useCallback((next) => {
     const applied = writeUiMode(next) // 写 localStorage + 就地改 URL，不刷新
@@ -116,8 +125,32 @@ function WebApp() {
     }
   }, [])
 
-  const t = useMemo(() => (key) => (lang === 'zh' ? ZH : EN)[key] ?? ZH[key] ?? key, [lang])
+  const t = useMemo(() => {
+    const dict = lang === 'zh' ? ZH : EN
+    // t('中文原句') 也认：先把中文原句当键查（字典里本来就有这类键），再由 CN 反查兜底。
+    return (key) => dict[key] ?? ZH[key] ?? key
+  }, [lang])
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
+
+  // 渲染层英文补丁（issue #73）：英文模式下把「没走 t() 的硬编码中文」在 DOM 上替换掉。
+  // 切回中文时 installTranslator 的 destroy() 会按记录还原原始文案。
+  const cnEn = useMemo(() => buildCnEn(ZH, EN, CN_EN_EXTRA), [])
+  const translatorRef = useRef(null)
+  // 极简版是独立 chunk，自己那套 MX_TEXT 建好时才登记进来（见 minimal.tsx 末尾）。
+  // 用 ref 而不是 window 全局变量持有 translator，避免和别的实例互相顶掉。
+  useEffect(() => {
+    window.__ME_i18nAddDict = (zh, en) => {
+      addDicts(cnEn, zh, en)
+      if (translatorRef.current) translatorRef.current.refresh()
+    }
+    return () => { try { delete window.__ME_i18nAddDict } catch { /* 忽略 */ } }
+  }, [cnEn])
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    const tr = installTranslator({ root: document.body, map: cnEn, lang: () => lang })
+    translatorRef.current = tr
+    return () => { translatorRef.current = null; tr.destroy() }
+  }, [lang, cnEn])
 
   // 极简版 chunk 的按需加载：只有模式是 minimal 且组件还没就绪时才去拉 minimal.js。
   // 失败/缺文件时**不白屏**：给出「重试 / 切回经典版」，并在控制台留原因。
@@ -152,7 +185,7 @@ function WebApp() {
   }, [mode, Minimal])
 
   if (mode === 'minimal') {
-    if (Minimal) return <Minimal lang={lang} uiMode="minimal" onSwitchUiMode={switchMode} />
+    if (Minimal) return <Minimal lang={lang} uiMode="minimal" onSwitchUiMode={switchMode} onSwitchLang={switchLang} />
     // 加载中 / 失败：一个极轻的占位（不引入任何极简版组件，否则又回到「经典版用户也要下」）
     return (
       <div style={{ minHeight: '40vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, font: '13px/1.6 system-ui, Segoe UI, sans-serif', color: '#9aa7b4' }}>
@@ -168,7 +201,7 @@ function WebApp() {
       </div>
     )
   }
-  return <MemoryLibrary t={t} inModal={false} uiMode={mode} onSwitchUiMode={switchMode} uiLang={lang} />
+  return <MemoryLibrary t={t} inModal={false} uiMode={mode} onSwitchUiMode={switchMode} uiLang={lang} onSwitchLang={switchLang} />
 }
 
 const root = createRoot(document.getElementById('root'))

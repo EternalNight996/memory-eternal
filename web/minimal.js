@@ -4,6 +4,7 @@
 
   // me-flat:E:/Desktop/worker/memory-eternal/src/web/react-global.js
   var R = typeof window !== "undefined" && window.__ME_React || {};
+  var react_global_default = R;
   var Fragment = R.Fragment;
   var useCallback = /* @__PURE__ */ __name((...a) => R.useCallback(...a), "useCallback");
   var useEffect = /* @__PURE__ */ __name((...a) => R.useEffect(...a), "useEffect");
@@ -77,6 +78,71 @@
     );
   }
   __name(UiModeSwitch, "UiModeSwitch");
+
+  // src/client/lang-switch.js
+  var LABELS2 = {
+    zh: { zh: "\u4E2D\u6587", en: "English", hint: "\u754C\u9762\u8BED\u8A00" },
+    en: { zh: "\u4E2D\u6587", en: "English", hint: "UI language" }
+  };
+  function LangSwitch({ lang = "zh", onSwitch = null, hint = "", compact = false }) {
+    const L = LABELS2[lang] || LABELS2.zh;
+    const langs = ["zh", "en"];
+    return react_global_default.createElement(
+      "div",
+      {
+        className: "me-langswitch",
+        // data-i18n="off"：控件自己**不许被渲染层补丁翻译**。
+        // 否则英文模式下「中文」会被字典反查成 Chinese，用户就找不到切回中文的按钮了
+        // （实测踩到：反查表里正好有 中文 → Chinese）。
+        "data-i18n": "off",
+        role: "group",
+        "aria-label": hint || L.hint,
+        title: hint || L.hint,
+        style: {
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 2,
+          padding: 2,
+          flex: "none",
+          borderRadius: 9,
+          border: "1px solid rgba(140,148,160,.38)",
+          background: "rgba(127,127,127,.10)"
+        }
+      },
+      langs.map((l) => {
+        const on = lang === l;
+        return react_global_default.createElement(
+          "button",
+          {
+            key: l,
+            type: "button",
+            "aria-pressed": on,
+            lang: l === "zh" ? "zh-CN" : "en",
+            "data-ui-lang": l,
+            title: hint || L.hint,
+            onClick: /* @__PURE__ */ __name(() => {
+              if (!on && typeof onSwitch === "function") onSwitch(l);
+            }, "onClick"),
+            style: {
+              border: 0,
+              cursor: on ? "default" : "pointer",
+              borderRadius: 7,
+              padding: compact ? "3px 8px" : "4px 11px",
+              fontSize: 12,
+              lineHeight: 1.45,
+              fontWeight: on ? 700 : 500,
+              whiteSpace: "nowrap",
+              transition: "background .14s ease, color .14s ease",
+              background: on ? "#3b82f6" : "transparent",
+              color: on ? "#fff" : "inherit"
+            }
+          },
+          L[l]
+        );
+      })
+    );
+  }
+  __name(LangSwitch, "LangSwitch");
 
   // src/client/source-view.js
   var SOURCE_KEYS = [
@@ -556,6 +622,7 @@
     zh: {
       brand: "\u8BB0\u5FC6\u5E93",
       modeHint: "\u5207\u6362\u754C\u9762\u6A21\u5F0F\uFF1A\u7ECF\u5178\u7248 = \u5168\u90E8\u6A21\u5757\uFF0C\u6781\u7B80\u7248 = \u53EA\u7559\u641C\u7D22 / \u5217\u8868 / \u8BE6\u60C5 / \u56FE\u8C31\uFF08\u4E0D\u5237\u65B0\u3001\u4E0D\u52A8\u6570\u636E\uFF09",
+      langHint: "\u5207\u6362\u754C\u9762\u8BED\u8A00\uFF1A\u4E2D\u6587 / English\uFF08\u4E0D\u5237\u65B0\u3001\u4E0D\u52A8\u6570\u636E\uFF0C\u9009\u62E9\u4F1A\u88AB\u8BB0\u4F4F\uFF09",
       search: "\u641C\u7D22\u8BB0\u5FC6\u2026",
       viewCards: "\u5361\u7247",
       viewGraph: "\u56FE\u8C31",
@@ -638,6 +705,7 @@
     en: {
       brand: "Memory",
       modeHint: "Switch UI: Classic = all modules, Minimal = search / list / detail / graph only (no reload, no data change)",
+      langHint: "Switch the UI language: Chinese / English (no reload, data untouched, the choice is remembered)",
       search: "Search memories\u2026",
       viewCards: "Cards",
       viewGraph: "Graph",
@@ -718,6 +786,12 @@
       srcCore: "Core memory"
     }
   };
+  try {
+    if (typeof window !== "undefined" && typeof window.__ME_i18nAddDict === "function") {
+      window.__ME_i18nAddDict(MX_TEXT.zh, MX_TEXT.en);
+    }
+  } catch {
+  }
   var KIND_IDS = ["core", "project", "knowledge", "skill", "content", "prompt", "business", "tool", "mistake"];
   var KIND_PRIMARY = ["core", "project", "knowledge", "skill", "content"];
   var KIND_EMOJI2 = { core: "\u2B50", skill: "\u{1F9E9}", project: "\u{1F4C1}", knowledge: "\u{1F4DA}", content: "\u{1F4DD}", prompt: "\u{1F4AC}", business: "\u{1F4BC}", tool: "\u{1F527}", mistake: "\u26A0\uFE0F", other: "\u{1F4CE}" };
@@ -937,7 +1011,7 @@
     return Object.values(f || {}).filter(Boolean).length;
   }
   __name(activeSrcCount, "activeSrcCount");
-  function MinimalLibrary({ lang = "zh", inModal = false, uiMode = "minimal", onSwitchUiMode = null, kit: kit2 = null }) {
+  function MinimalLibrary({ lang = "zh", inModal = false, uiMode = "minimal", onSwitchUiMode = null, onSwitchLang = null, kit: kit2 = null }) {
     const T = MX_TEXT[lang] || MX_TEXT.zh;
     const {
       CardRow,
@@ -1418,6 +1492,7 @@
               /* @__PURE__ */ jsx("span", { className: "mx-brandname", children: embed.title || T.brand })
             ] }),
             /* @__PURE__ */ jsx(UiModeSwitch, { mode: uiMode, onSwitch: onSwitchUiMode, lang, hint: T.modeHint }),
+            onSwitchLang ? /* @__PURE__ */ jsx(LangSwitch, { lang, onSwitch: onSwitchLang, hint: T.langHint, compact: true }) : null,
             /* @__PURE__ */ jsxs("label", { className: "mx-search", children: [
               /* @__PURE__ */ jsxs("svg", { className: "ico", viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1.7", "aria-hidden": "true", children: [
                 /* @__PURE__ */ jsx("circle", { cx: "7", cy: "7", r: "4.4" }),
