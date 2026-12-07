@@ -116,7 +116,7 @@ test('写入落点（v2）：写自己的库；project 永远私有；显式 pri
   assert.equal(writeTargetOf({ kind: 'legacy' }, '', 'content', { publicRoot: vault }).code, 'NOT_REGISTERED')
   assert.equal(writeTargetOf({ kind: 'invalid', code: 'KEY_REVOKED' }, '', 'content', { publicRoot: vault }).code, 'KEY_REVOKED')
 })
-test('读取范围（v2）：宿主 = 自己 + 别人的公共卡；业主 public = 全部公共；all = 全部', () => {
+test('读取范围（v3 隔离）：宿主 = 只有自己；业主 public = 全部公共；all = 全部', () => {
   const home = tmp()
   process.env.MEMORY_SPACES_DIR = path.join(home, 'spaces')
   const vault = path.join(home, 'vault')
@@ -125,12 +125,13 @@ test('读取范围（v2）：宿主 = 自己 + 别人的公共卡；业主 publi
   createAgent(vault, { name: 'dsh' })
   const identity = { kind: 'agent', name: 'chatbot', agent: { name: 'chatbot', grants: {} } }
   const def = readTargetsOf(identity, '', { publicRoot: vault })
-  assert.equal(def[0].space, 'chatbot', '第一个目标必须是自己（含私有）')
+  // v3：默认**不再**带别人的公共卡。空间是记忆卡片的隔离边界，公共视图改为显式请求。
+  assert.equal(def.length, 1, '宿主默认只读自己的空间')
+  assert.equal(def[0].space, 'chatbot', '唯一目标必须是自己（含私有）')
   assert.equal(def[0].visibility, undefined)
-  const others = def.slice(1)
-  assert.ok(others.length >= 2, '还要带上主库和别的宿主的公共卡')
-  for (const t of others) assert.equal(t.visibility, 'public', '别人的空间只读公共卡')
+  // 显式请求 public 时才给联邦公共视图（只读）
   const ownPublic = readTargetsOf(identity, 'public', { publicRoot: vault })
+  assert.ok(ownPublic.length >= 2, 'public 视图要含主库 + 各宿主空间')
   assert.ok(ownPublic.every((t) => t.visibility === 'public'), 'public 视图全是公共卡')
   const ownerAll = readTargetsOf({ kind: 'owner' }, 'all', { publicRoot: vault })
   assert.ok(ownerAll.length >= 3, '业主 all 要含主库 + 各宿主空间')
