@@ -138,9 +138,19 @@ async function main() {
       // 默认只监听本机：私有化/容器部署时显式 --host 0.0.0.0，并在前面加 TLS + 认证的反向代理
       const host = argOf('--host') || process.env.MEMORY_WEB_HOST || '127.0.0.1'
       const vault = path.resolve(argOf('--vault') || defaultVaultDir())
-      await startWebServer({ port, vaultRoot: vault, host })
-      process.on('SIGINT', () => process.exit(0))
-      process.on('SIGTERM', () => process.exit(0))
+      const srv = await startWebServer({ port, vaultRoot: vault, host })
+      // 优雅退出（CLOUD-PROD-GAP P11）：过去这里是 `process.exit(0)` ——
+      // docker restart / systemctl stop 会把在飞请求和未落盘的写直接掐断，SQLite WAL 可能留半写。
+      // 现在：停收新请求 → 等在飞排空（有上限）→ 关 SQLite → 再退出。
+      const { installGracefulShutdown } = await import('../lib/observability.js')
+      installGracefulShutdown({
+        server: srv && srv.server,
+        timeoutMs: Number(process.env.MEMORY_SHUTDOWN_MS) || 8000,
+        onClose: async () => {
+          try { const { flushAllRecall } = await import('../lib/recall-track.js'); flushAllRecall() } catch { /* 旁路 */ }
+          try { const { closeAllDb } = await import('../lib/db.js'); closeAllDb() } catch { /* 旁路 */ }
+        },
+      })
       return
     }
     case 'tui': {
