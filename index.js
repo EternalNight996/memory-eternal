@@ -548,13 +548,19 @@ export function apply(ctx, config) {
         }
         const root = vaultDir()
         const mod = await import('./lib/sync.js')
+        // 云端调用统一走 cloud-http：超时 + 指数退避重试 + 幂等键（CLOUD-PROD-GAP P2/P3）。
+        // 以前这里是裸 fetch：没超时、没重试，一次抖动就抛出去，整轮同步作废。
+        const { requestJson } = await import('./lib/cloud-http.js')
         const auth = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device }
         for (let round = 0; round < 5; round++) {
           const pend = mod.pendingEvents(root, device, 200)
           if (!pend.length) break
-          const r = await fetch(conn.url + '/api/sync/push', { method: 'POST', headers: auth, body: JSON.stringify({ events: pend.map((e) => ({ uid: e.uid, op: e.op, patch: e.patch, hlc: e.hlc, field_hlc: e.field_hlc, device: e.device, device_seq: e.device_seq })) }) })
-          const d = await r.json().catch(() => ({}))
-          if (!r.ok || !d.ok) throw new Error('push HTTP ' + r.status + ' ' + (d.error || ''))
+          const events = pend.map((e) => ({ uid: e.uid, op: e.op, patch: e.patch, hlc: e.hlc, field_hlc: e.field_hlc, device: e.device, device_seq: e.device_seq }))
+          // 幂等键按「本批首个/末个事件 id」算：同一批即使响应丢失后重放，服务端也只应用一次
+          const batchKey = 'syncpush-' + pend[0].id + '-' + pend[pend.length - 1].id
+          const r = await requestJson({ url: conn.url + '/api/sync/push', method: 'POST', headers: auth, body: { events }, retrySafe: true, idempotencyKey: batchKey })
+          const d = r.json || {}
+          if (!r.ok || !d.ok) throw new Error('push ' + (r.error || 'HTTP ' + r.status))
           mod.markEventsSynced(root, pend.map((e) => e.id), d.server_seq)
           if (pend.length < 200) break
         }
@@ -563,9 +569,9 @@ export function apply(ctx, config) {
         if (since0 === 0 && mod.vaultCardCount(root) === 0) {
           let snapCursor = ''
           for (let round = 0; round < 100; round++) {
-            const sr = await fetch(conn.url + '/api/sync/snapshot?limit=500&since=' + encodeURIComponent(snapCursor), { headers: { Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device } })
-            const sd = await sr.json().catch(() => ({}))
-            if (!sr.ok || !sd.ok) throw new Error('snapshot HTTP ' + sr.status + ' ' + (sd.error || ''))
+            const sr = await requestJson({ url: conn.url + '/api/sync/snapshot?limit=500&since=' + encodeURIComponent(snapCursor), headers: { Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device }, retrySafe: true })
+            const sd = sr.json || {}
+            if (!sr.ok || !sd.ok) throw new Error('snapshot ' + (sr.error || 'HTTP ' + sr.status))
             for (const item of (sd.items || [])) { try { mod.applyEvent(root, item) } catch { /* 单条失败不阻断 */ } }
             snapCursor = String(sd.nextCursor || '')
             if (!sd.hasMore) break
@@ -573,9 +579,9 @@ export function apply(ctx, config) {
         }
         let since = since0
         for (let round = 0; round < 10; round++) {
-          const r = await fetch(conn.url + '/api/sync/pull?since=' + since + '&limit=500', { headers: { Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device } })
-          const d = await r.json().catch(() => ({}))
-          if (!r.ok || !d.ok) throw new Error('pull HTTP ' + r.status + ' ' + (d.error || ''))
+          const r = await requestJson({ url: conn.url + '/api/sync/pull?since=' + since + '&limit=500', headers: { Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device }, retrySafe: true })
+          const d = r.json || {}
+          if (!r.ok || !d.ok) throw new Error('pull ' + (r.error || 'HTTP ' + r.status))
           const evs = Array.isArray(d.events) ? d.events : []
           for (const ev of evs) { try { mod.applyEvent(root, ev) } catch { /* 单条失败不阻断整轮 */ } }
           if (Number(d.nextSince) > since) { since = Number(d.nextSince); mod.writeCursor(root, device, since) }
@@ -585,19 +591,19 @@ export function apply(ctx, config) {
         if (since === since0) {
         // 对齐上报：digest 不一致则补一次全量快照，然后完成任务
         try {
-          const hello = async (dg) => fetch(conn.url + '/api/sync/hello', { method: 'POST', headers: auth, body: JSON.stringify({ device, cursor: since, digest: dg, pending: mod.pendingEvents(root, device, 1).length }) }).then((x) => x.json()).catch(() => null)
+          const hello = async (dg) => requestJson({ url: conn.url + '/api/sync/hello', method: 'POST', headers: auth, body: { device, cursor: since, digest: dg, pending: mod.pendingEvents(root, device, 1).length }, retrySafe: true }).then((x) => x.json)
           const h1 = await hello(mod.digestOf(root).digest)
           if (h1 && h1.ok && h1.mismatch) {
             let snapCursor = ''
             for (let round = 0; round < 200; round++) {
-              const sr = await fetch(conn.url + '/api/sync/snapshot?limit=500&since=' + encodeURIComponent(snapCursor), { headers: { Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device } })
-              const sd = await sr.json().catch(() => ({}))
+              const sr = await requestJson({ url: conn.url + '/api/sync/snapshot?limit=500&since=' + encodeURIComponent(snapCursor), headers: { Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device }, retrySafe: true })
+              const sd = sr.json || {}
               if (!sr.ok || !sd.ok) break
               for (const item of (sd.items || [])) { try { mod.applyEvent(root, item) } catch { /* 忽略 */ } }
               snapCursor = String(sd.nextCursor || '')
               if (!sd.hasMore) break
             }
-            if (h1.task && h1.task.id) await fetch(conn.url + "/api/sync/task/done", { method: 'POST', headers: auth, body: JSON.stringify({ id: h1.task.id, ok: true }) }).catch(() => null)
+            if (h1.task && h1.task.id) await requestJson({ url: conn.url + '/api/sync/task/done', method: 'POST', headers: auth, body: { id: h1.task.id, ok: true }, retrySafe: true })
             await hello(mod.digestOf(root).digest)
           }
         } catch { /* 对齐失败不影响主同步 */ }
