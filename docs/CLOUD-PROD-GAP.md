@@ -6,8 +6,11 @@
 
 判定方法：对两个仓库全量 grep 关键能力词，命中 0 = 缺失，命中但没配套流程 = 不足。
 
-> **2026-12-07 状态**：P11 / P15 / P16 已落地（`lib/observability.js` + `lib/web.js` 接线 + `bin/dsh-memory.mjs` 信号处理，
-> 手册见 [OBSERVABILITY.md](./OBSERVABILITY.md)）。其余仍为缺口，下表保留原始证据以便复核。
+> **2026-12-07 状态**：P6（CI）/ P11（优雅退出）/ P15（指标）/ P16（结构化日志）已落地，
+> P2（幂等）/ P3（重试退避）双端落地。服务端测试入口见云端仓 `docs/TESTING.md`：
+> `npm run test:server`（按部署形态跑，38/39 绿，1 条已定性）；CI 在
+> `memory-eternal-cloud/.github/workflows/ci.yml` 与 `memory-eternal/.github/workflows/ci.yml`。
+> 其余仍为缺口，下表保留原始证据以便复核。
 
 ---
 

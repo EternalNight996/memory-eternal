@@ -1,0 +1,38 @@
+name: ci
+
+# 插件本体（开源包）的 CI。
+# 之前只有 publish / marketplace 两条流水线 —— 也就是说「发版时」才跑，改动本身没人拦。
+# 这里补一条：每次 push / PR 都跑门禁（语法 + 构建 + 关键作用域 + 190+ 用例 + 运行时冒烟）。
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 安装依赖
+        run: npm install --no-audit --no-fund
+
+      - name: 门禁（verify.mjs）
+        run: node scripts/verify.mjs
+
+      - name: 上传失败产物（若有）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-logs
+          path: |
+            *.log
+            dist/*.tgz
+          if-no-files-found: ignore
