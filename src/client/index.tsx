@@ -1607,6 +1607,8 @@ export const ZH = {
   importCopyNote: '只增不删；重复卡片会自动跳过，可放心重跑',
   cloudInfoInstance: '实例',
   cloudDisconnected: '已切回本地',
+  cloudDisconnectCleared: '已断开并清除令牌，重新连接需要重新授权',
+  cloudDisconnectWarn: '断开后会清除本机保存的云端令牌（地址保留，方便重连）；下次连接需要重新授权。',
   cloudPlanLabel: '当前套餐',
   cloudPlanExpires: '有效期至',
   cloudPlanCards: '卡片上限',
@@ -3247,6 +3249,8 @@ export const EN = {
   importCopyNote: 'Add-only; duplicates are skipped, safe to re-run',
   cloudInfoInstance: 'Instance',
   cloudDisconnected: 'Switched to local',
+  cloudDisconnectCleared: 'Disconnected and cleared the token — reconnect to sign in again',
+  cloudDisconnectWarn: 'Disconnecting clears the cloud token stored on this machine (the address is kept for quick reconnect); you will need to sign in again.',
   cloudPlanLabel: 'Plan',
   planTiersTitle: 'Available tiers',
   planTiersCurrent: '(current)',
@@ -8912,16 +8916,18 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
                         type="button"
                         onClick={() => {
                           setCloudOpen(false)
-                          hardDisconnectCloud()      // 模块级：清配置 + 注销会话，跨组件安全
+                          // 断开即**清令牌**：走 signOutCloud（POST /api/signout + 本地清干净），
+                          // 而不是只切回 local —— 用户要求「断开后必须重新登录授权」。
+                          signOutCloud()
                           setCloudConn(readCloudConn())
-                          try { notify('已断开云端连接', true) } catch { /* 忽略 */ }
+                          try { notify(t('cloudDisconnectedCleared'), true) } catch { /* 忽略 */ }
                           setTimeout(() => { try { location.reload() } catch { /* 忽略 */ } }, 400)
                         }}
                         style={{ flex: 'none', fontSize: 11.5, padding: '5px 11px', borderRadius: 8, border: '1px solid var(--me-c-border)', background: 'transparent', color: 'inherit', cursor: 'pointer' }}
                       >断开连接</button>
                     </div>
                     <div style={{ fontSize: 10.5, opacity: 0.45, lineHeight: 1.7 }}>
-                      已连接状态下不会自动改你的数据源；要换账号或改地址请先断开。
+                      {t('cloudDisconnectWarn')}
                     </div>
                   </div>
                 ) : (topHealth.status === 'ok') ? (

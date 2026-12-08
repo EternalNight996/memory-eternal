@@ -11579,19 +11579,6 @@
     }
   }
   __name(startCloudHealthLoop, "startCloudHealthLoop");
-  function hardDisconnectCloud() {
-    const cur = readCloudConn();
-    const cleared = {
-      ...cur,
-      mode: "local",
-      active: false,
-      lastError: "",
-      lastCheckAt: (/* @__PURE__ */ new Date()).toISOString()
-    };
-    commitCloudConn(cleared, { explicitMode: true });
-    return cleared;
-  }
-  __name(hardDisconnectCloud, "hardDisconnectCloud");
   function signOutCloud() {
     const cur = readCloudConn();
     const base = String(cur.url || "").replace(/\/+$/, "");
@@ -12388,6 +12375,8 @@
     importCopyNote: "\u53EA\u589E\u4E0D\u5220\uFF1B\u91CD\u590D\u5361\u7247\u4F1A\u81EA\u52A8\u8DF3\u8FC7\uFF0C\u53EF\u653E\u5FC3\u91CD\u8DD1",
     cloudInfoInstance: "\u5B9E\u4F8B",
     cloudDisconnected: "\u5DF2\u5207\u56DE\u672C\u5730",
+    cloudDisconnectCleared: "\u5DF2\u65AD\u5F00\u5E76\u6E05\u9664\u4EE4\u724C\uFF0C\u91CD\u65B0\u8FDE\u63A5\u9700\u8981\u91CD\u65B0\u6388\u6743",
+    cloudDisconnectWarn: "\u65AD\u5F00\u540E\u4F1A\u6E05\u9664\u672C\u673A\u4FDD\u5B58\u7684\u4E91\u7AEF\u4EE4\u724C\uFF08\u5730\u5740\u4FDD\u7559\uFF0C\u65B9\u4FBF\u91CD\u8FDE\uFF09\uFF1B\u4E0B\u6B21\u8FDE\u63A5\u9700\u8981\u91CD\u65B0\u6388\u6743\u3002",
     cloudPlanLabel: "\u5F53\u524D\u5957\u9910",
     cloudPlanExpires: "\u6709\u6548\u671F\u81F3",
     cloudPlanCards: "\u5361\u7247\u4E0A\u9650",
@@ -14026,6 +14015,8 @@
     importCopyNote: "Add-only; duplicates are skipped, safe to re-run",
     cloudInfoInstance: "Instance",
     cloudDisconnected: "Switched to local",
+    cloudDisconnectCleared: "Disconnected and cleared the token \u2014 reconnect to sign in again",
+    cloudDisconnectWarn: "Disconnecting clears the cloud token stored on this machine (the address is kept for quick reconnect); you will need to sign in again.",
     cloudPlanLabel: "Plan",
     planTiersTitle: "Available tiers",
     planTiersCurrent: "(current)",
@@ -18097,7 +18088,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-08T20:32:16+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-08T22:21:35+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);
@@ -19457,10 +19448,10 @@ ${COMPONENTS_CSS}
                         type: "button",
                         onClick: () => {
                           setCloudOpen(false);
-                          hardDisconnectCloud();
+                          signOutCloud();
                           setCloudConn(readCloudConn());
                           try {
-                            notify("\u5DF2\u65AD\u5F00\u4E91\u7AEF\u8FDE\u63A5", true);
+                            notify(t("cloudDisconnectedCleared"), true);
                           } catch {
                           }
                           setTimeout(() => {
@@ -19475,7 +19466,7 @@ ${COMPONENTS_CSS}
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontSize: 10.5, opacity: 0.45, lineHeight: 1.7 }, children: "\u5DF2\u8FDE\u63A5\u72B6\u6001\u4E0B\u4E0D\u4F1A\u81EA\u52A8\u6539\u4F60\u7684\u6570\u636E\u6E90\uFF1B\u8981\u6362\u8D26\u53F7\u6216\u6539\u5730\u5740\u8BF7\u5148\u65AD\u5F00\u3002" })
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontSize: 10.5, opacity: 0.45, lineHeight: 1.7 }, children: t("cloudDisconnectWarn") })
                 ] }) : topHealth.status === "ok" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: 10, padding: "4px 2px 2px" }, children: [
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: 9, padding: "11px 13px", borderRadius: 10, border: "1px solid var(--me-c-border)", background: "var(--me-c-surface)" }, children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { width: 9, height: 9, borderRadius: "50%", background: "#f59e0b", flex: "none" } }),
