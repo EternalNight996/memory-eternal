@@ -23,6 +23,23 @@
 
 ---
 
+## npm 发布身份（2026-12-08 实测，必读）
+
+npm 上的 `@mengbot/mem` **所有者是 `mengbot`**（mengbot996@163.com）；本机 `npm whoami` 是 `eternalnight`，
+该账号对 `@mengbot` 作用域**没有发布权限**，`npm publish` 会返回 `E404 ... you do not have permission`
+（不是 500、也不是网络问题 —— 别在这上面排查错方向）。
+
+- 发 npm 前先确认身份：`npm whoami` 必须是 `mengbot`（或已被加为该包 maintainer）；
+- 否则用 `node scripts/release.mjs --approved --skip-npm` 先发 GitHub + Gitee 与 tag，
+  npm 等拿到 mengbot 令牌后**补发**即可（补发不影响已推送的 tag）。
+
+同一版本补发 npm（在仓库根目录，确认 package.json 版本就是目标版本）：
+
+```bash
+npm publish --access public
+```
+
+---
 ## 0. 先看懂：插件是怎么被「发现」的
 
 DSH 插件市场（`dshmarket`）不是人工审核制，而是**自动同步**两类来源：
