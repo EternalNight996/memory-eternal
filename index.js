@@ -1116,7 +1116,7 @@ export function apply(ctx, config) {
       }
     } catch { /* 忽略 */ }
     if (out && out.ok && shouldPushToCloud()) {
-      pushCardToCloud({ title: card.title, kind: card.kind, body: card.body, source: card.source })
+      pushCardToCloud({ title: card.title, kind: card.kind, body: card.body, source: card.source, space: out.space || '', visibility: out.visibility || card.visibility || '' })
         .then((r) => {
           if (r && r.ok) {
             // skipped 也算同步完成：云端已有同内容，标记后前端就不该再灰着
