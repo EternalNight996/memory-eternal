@@ -551,6 +551,14 @@ export function apply(ctx, config) {
         // 云端调用统一走 cloud-http：超时 + 指数退避重试 + 幂等键（CLOUD-PROD-GAP P2/P3）。
         // 以前这里是裸 fetch：没超时、没重试，一次抖动就抛出去，整轮同步作废。
         const { requestJson } = await import('./lib/cloud-http.js')
+        // 拉取路由（P1）：从云端拉回来的卡按事件里的 space 落库，而不是一律进当前库。
+        // 本机没有那个空间（没登记过这台宿主）就落 incoming —— 绝不混进「我自己的记忆」。
+        const { resolveSpaceRootForPull } = await import('./lib/agent-registry.js')
+        const applyRouted = (item) => {
+          const sp = String((item && item.patch && item.patch.space) || '')
+          const hit = resolveSpaceRootForPull(root, sp, process.env)
+          return mod.applyEvent(hit.root, item)
+        }
         const auth = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device }
         for (let round = 0; round < 5; round++) {
           const pend = mod.pendingEvents(root, device, 200)
@@ -572,7 +580,7 @@ export function apply(ctx, config) {
             const sr = await requestJson({ url: conn.url + '/api/sync/snapshot?limit=500&since=' + encodeURIComponent(snapCursor), headers: { Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device }, retrySafe: true })
             const sd = sr.json || {}
             if (!sr.ok || !sd.ok) throw new Error('snapshot ' + (sr.error || 'HTTP ' + sr.status))
-            for (const item of (sd.items || [])) { try { mod.applyEvent(root, item) } catch { /* 单条失败不阻断 */ } }
+            for (const item of (sd.items || [])) { try { applyRouted(item) } catch { /* 单条失败不阻断 */ } }
             snapCursor = String(sd.nextCursor || '')
             if (!sd.hasMore) break
           }
@@ -583,7 +591,7 @@ export function apply(ctx, config) {
           const d = r.json || {}
           if (!r.ok || !d.ok) throw new Error('pull ' + (r.error || 'HTTP ' + r.status))
           const evs = Array.isArray(d.events) ? d.events : []
-          for (const ev of evs) { try { mod.applyEvent(root, ev) } catch { /* 单条失败不阻断整轮 */ } }
+          for (const ev of evs) { try { applyRouted(ev) } catch { /* 单条失败不阻断整轮 */ } }
           if (Number(d.nextSince) > since) { since = Number(d.nextSince); mod.writeCursor(root, device, since) }
           if (!d.hasMore || !evs.length) break
         }
@@ -599,7 +607,7 @@ export function apply(ctx, config) {
               const sr = await requestJson({ url: conn.url + '/api/sync/snapshot?limit=500&since=' + encodeURIComponent(snapCursor), headers: { Authorization: 'Bearer ' + conn.token, 'X-Device-Id': device }, retrySafe: true })
               const sd = sr.json || {}
               if (!sr.ok || !sd.ok) break
-              for (const item of (sd.items || [])) { try { mod.applyEvent(root, item) } catch { /* 忽略 */ } }
+              for (const item of (sd.items || [])) { try { applyRouted(item) } catch { /* 忽略 */ } }
               snapCursor = String(sd.nextCursor || '')
               if (!sd.hasMore) break
             }
