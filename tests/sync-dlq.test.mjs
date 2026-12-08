@@ -121,3 +121,17 @@ test('状态口径：syncStatus 里能同时看到 orphanPending 与 dlq 计数'
   assert.equal(st.dlq, 1, '死信要出现在同步状态里（面板据此明示）')
   assert.equal(typeof st.orphanPending, 'number')
 }))
+
+test('已归入死信的孤儿不再计入 orphanPending（否则面板永远显示「有孤儿」）', () => withVault(async ({ root }) => {
+  seed(root, [
+    { uid: 'a1', op: 'create', patch: { title: 'A', status: 'approved' } },
+    { uid: 'd1', op: 'delete', patch: { permanent: true } },
+  ])
+  const before = syncStatusOf(root, 'me')
+  assert.equal(before.orphanPending, 2, '处置前：两条孤儿都算')
+
+  adoptOrphans(root, 'me', { dryRun: false })
+  const after = syncStatusOf(root, 'me')
+  assert.equal(after.orphanPending, 0, '接管 + 归案之后不该再报孤儿（实测这里曾经差 2718 条）')
+  assert.equal(after.dlq, 1, '死信仍要看得到')
+}))
