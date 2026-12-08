@@ -65,11 +65,17 @@ test('handleApi：跨站 POST 被 403 CROSS_ORIGIN_BLOCKED 挡在业务逻辑之
 
     const sameOrigin = await call({ origin: 'http://127.0.0.1:19387', host: '127.0.0.1:19387' })
     assert.doesNotMatch(sameOrigin.body, /CROSS_ORIGIN_BLOCKED/, '同源请求要照常走业务逻辑')
-    assert.match(sameOrigin.error, /卡片不存在/, '同源请求确实进到了业务逻辑')
+    // 走到业务逻辑的证据：不再是「抛异常」，而是业务自己的错误响应
+    // （P5 起 /audit/approve 对不存在的卡回 404 + CARD_NOT_FOUND，而不是把异常抛到顶层 ——
+    //   抛出去没人接的异常会让请求挂住，比报错更糟）
+    assert.ok(sameOrigin.status === 404 || sameOrigin.status === 400, '同源请求应收到业务的 4xx：' + sameOrigin.status + ' ' + sameOrigin.body.slice(0, 120))
+    assert.match(sameOrigin.body, /CARD_NOT_FOUND|APPROVE_FAILED/, '要用业务错误码证明进到了业务逻辑')
+    assert.equal(sameOrigin.error, '', '业务错误应该被处理成响应，不该再抛到顶层')
 
     const cli = await call({ host: '127.0.0.1:19387' })
     assert.doesNotMatch(cli.body, /CROSS_ORIGIN_BLOCKED/, '没有 Origin（curl / CLI / MCP）要放行')
-    assert.match(cli.error, /卡片不存在/, '没有 Origin 的调用确实进到了业务逻辑')
+    assert.ok(cli.status === 404 || cli.status === 400, '没有 Origin 的调用也要走到业务逻辑')
+    assert.match(cli.body, /CARD_NOT_FOUND|APPROVE_FAILED/)
   } finally {
     closeAllDb()
     await fs.rm(dir, { recursive: true, force: true })
