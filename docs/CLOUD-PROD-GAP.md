@@ -6,10 +6,10 @@
 
 判定方法：对两个仓库全量 grep 关键能力词，命中 0 = 缺失，命中但没配套流程 = 不足。
 
-> **2026-12-07 状态**：P6（CI）/ P11（优雅退出）/ P15（指标）/ P16（结构化日志）已落地，
-> P2（幂等）/ P3（重试退避）双端落地。服务端测试入口见云端仓 `docs/TESTING.md`：
-> `npm run test:server`（按部署形态跑，38/39 绿，1 条已定性）；CI 在
-> `memory-eternal-cloud/.github/workflows/ci.yml` 与 `memory-eternal/.github/workflows/ci.yml`。
+> **2026-12-08 状态**：P1（空间隔离闭环）/ P2（幂等）/ P3（重试退避）/ P6（CI）/
+> P11（优雅退出）/ P15（指标）/ P16（结构化日志）/ **P18（备份与恢复演练）** 已落地。
+> 备份口径见云端仓 `docs/TESTING.md`：`npm run backup` + `npm run backup:drill`
+> （演练含篡改/缺失两类反例，CI 每天 03:17 UTC 跑一次）。
 > 其余仍为缺口，下表保留原始证据以便复核。
 
 ---
