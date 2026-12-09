@@ -50,6 +50,7 @@ import { makeQrMatrix } from './qr.js'
 
 const NS = 'memory-eternal'
 // 本地宿主 API：插件自己注册的命名空间，**不能**用 /api（与 DSH 宿主冲突）
+import { createQuotaGate, parseRetryAfter } from './quota-gate.js'
 const API = '/memory-eternal/api'
 // issue #67：面板「查看库」作用域。值只放配置里的 profile 名，用 cookie 传给服务端，
 // 这样所有面板请求（待审/卡片/日志/健康/图谱）自动跟随，不用改 200 多处 fetch。
@@ -84,7 +85,90 @@ const setViewSpaceCookie = (name) => {
 }
 // ---- 运行位置（本地 / 云端）------------------------------------------------
 // 切换器把 `API` 从相对路径改成云端绝对地址，并给所有请求注入 Authorization。
-// 这样**不用改 200 多处 `fetch(API + '/xxx')`**：调用点拿到的仍是同一个字符串常量语义。
+// 这样**不用改 200 多处 `apiFetch(API + '/xxx')`**：调用点拿到的仍是同一个字符串常量语义。
+// ── 云端额度闸门（429 之后停止自动请求）────────────────────────────────
+// 额度用完时最糟的不是报错，而是「界面一直重试」把窗口永久占满（用户实测 150 次/分被刷光）。
+// 闸门一关，所有请求快速失败；到点自动恢复，也可以点横幅上的「立即重试」。
+const cloudQuotaGate = createQuotaGate()
+let quotaBannerTimer = null
+
+function quotaBannerRender() {
+  if (typeof document === 'undefined') return
+  const left = cloudQuotaGate.waitMs()
+  let el = document.getElementById('me-quota-banner')
+  if (left <= 0) {
+    if (el) el.remove()
+    if (quotaBannerTimer) { clearInterval(quotaBannerTimer); quotaBannerTimer = null }
+    return
+  }
+  if (!el) {
+    el = document.createElement('div')
+    el.id = 'me-quota-banner'
+    el.setAttribute('data-i18n', 'off')
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:14px;z-index:10000;'
+      + 'display:flex;align-items:center;gap:12px;max-width:min(680px,92vw);padding:10px 16px;border-radius:10px;'
+      + 'font:13px/1.6 system-ui,sans-serif;background:#3b2a12;border:1px solid #d29922;color:#f0c674;'
+      + 'box-shadow:0 8px 24px rgba(0,0,0,.4)'
+    el.innerHTML = '<span id="me-quota-text"></span>'
+      + '<button id="me-quota-retry" type="button" style="flex:none;padding:5px 12px;border-radius:8px;'
+      + 'border:1px solid #d29922;background:transparent;color:#f0c674;cursor:pointer;font-size:12px">立即重试</button>'
+    document.body.appendChild(el)
+    const btn = document.getElementById('me-quota-retry')
+    if (btn) btn.addEventListener('click', () => {
+      cloudQuotaGate.reset()
+      quotaBannerRender()
+      try { location.reload() } catch { /* 忽略 */ }
+    })
+  }
+  const txt = document.getElementById('me-quota-text')
+  if (txt) {
+    const qs = cloudQuotaGate.state()
+    const leftSec = Math.ceil(left / 1000)
+    txt.textContent = qs.reason === 'device_limit'
+      // 另一台设备被拒：说清「为什么」+「去哪做」+「多久后自己恢复」
+      ? '本机被云端拒绝：当前套餐只允许 ' + (qs.limit || 1) + ' 台设备同时在线（已用 ' + (qs.used || qs.limit || 1) + ' 台）。'
+        + '请到控制台「已连接设备」删掉不再用的旧设备，再点「立即重试」；'
+        + '或升级到团队版（3 台）。已暂停自动请求，' + leftSec + ' 秒后自动重试。'
+      : '云端访问额度已用完（' + (qs.limit || 150) + ' 次/分）'
+        + '：已暂停自动刷新，' + leftSec + ' 秒后自动恢复。'
+        + '（没订更高套餐的话，请减少同时打开的窗口/设备）'
+  }
+  if (!quotaBannerTimer) {
+    quotaBannerTimer = setInterval(quotaBannerRender, 1000)
+  }
+}
+
+/** 统一请求入口：闸门关着不发网络；命中 429 立刻关闸。 */
+async function apiFetch(input, init) {
+  const wait = cloudQuotaGate.waitMs()
+  if (wait > 0) {
+    const err = new Error('云端访问额度已用完，' + Math.ceil(wait / 1000) + ' 秒后自动恢复')
+    err.code = 'quota_blocked'
+    err.waitMs = wait
+    throw err
+  }
+  const res = await fetch(input, init)
+  try {
+    const head = res.headers
+    if (head && typeof head.get === 'function') cloudQuotaGate.observe(head)
+    if (res.status === 429) {
+      const ra = head && typeof head.get === 'function' ? head.get('retry-after') : ''
+      cloudQuotaGate.trip({ retryAfter: parseRetryAfter(ra), reason: 'rpm' })
+    } else if (res.status === 403) {
+      // 403 不都该关闸（比如令牌失效），只看「设备数超限」这一种：
+      // 它不会自己好，界面继续轮询只会把额度也刷光（另一台设备实测现场）。
+      try {
+        const body = await res.clone().json()
+        if (body && body.code === 'device_limit') {
+          cloudQuotaGate.tripDevice({ limit: body.limit, used: body.used })
+        }
+      } catch { /* 非 JSON 或已消费：按普通 403 处理 */ }
+    }
+    if (cloudQuotaGate.isBlocked()) quotaBannerRender()
+  } catch { /* 头解析失败不影响主流程 */ }
+  return res
+}
+
 let LOCAL_PREFIX = API
 let cloudToken = ''
 const CLOUD_CFG_KEY = 'me-cloud-conn'
@@ -688,6 +772,13 @@ function emitCloudHealth() {
 
 /** 探测一次云端（健康 + 授权）。失败不抛，只更新状态。 */
 async function probeCloudHealth() {
+  // 额度闸门关着时不做任何探活：探活本身也算一次请求，会把已满的窗口继续顶住
+  if (cloudQuotaGate && cloudQuotaGate.isBlocked()) {
+    CLOUD_HEALTH.lastError = '额度已用完，暂停探活'
+    CLOUD_HEALTH.lastCheckAt = Date.now()
+    emitCloudHealth()
+    return CLOUD_HEALTH
+  }
   const cfg = readCloudConn()
   if (cfg.mode !== 'cloud' || !String(cfg.url || '').trim() || !String(cfg.token || '').trim()) {
     CLOUD_HEALTH.status = 'local'
@@ -987,7 +1078,7 @@ function probeCloudBoot(timeoutMs = 3000) {
 }
 
 // 包装 fetch：云端模式下把相对 API 路径**重写成云端绝对地址**并补 Authorization。
-// 这样 200 多处 `fetch(API + '/xxx')` 一行都不用改：调用点写的仍是 `/api/...`。
+// 这样 200 多处 `apiFetch(API + '/xxx')` 一行都不用改：调用点写的仍是 `/api/...`。
 try {
   const _fetch = globalThis.fetch && globalThis.fetch.bind(globalThis)
   // 留一个**不被重写**的原始 fetch：本地进程的「我的库在哪」必须问本地，
@@ -7119,7 +7210,7 @@ function useWebUrl() {
         if (alive && d && d.ok && d.alive !== false && d.url) setUrl(d.url.endsWith('/') ? d.url : d.url + '/')
       })
       .catch(() => {})
-    fetch(API + '/ui/app', { method: 'HEAD' })
+    apiFetch(API + '/ui/app', { method: 'HEAD' })
       .then((r) => { if (alive && !r.ok) return fallback() })
       .catch(() => (alive ? fallback() : undefined))
     return () => { alive = false }
@@ -7815,7 +7906,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
       } catch { /* 忽略 */ }
       // 顺手读保留天数（低频、失败不影响列表）
       try {
-        const st = logScope === 'cloud' ? null : await fetch(API + '/logs/settings').then((x) => x.json()).catch(() => null)
+        const st = logScope === 'cloud' ? null : await apiFetch(API + '/logs/settings').then((x) => x.json()).catch(() => null)
         if (st && st.ok && Number(st.retentionDays) > 0) setLogKeep(Number(st.retentionDays))
       } catch { /* 忽略 */ }
     } catch (e) {
@@ -7843,7 +7934,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
     const n = Math.min(Math.max(Number(days) || 30, 1), 3650)
     setLogKeep(n)
     try {
-      const r = await fetch(API + '/logs/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ retentionDays: n }) })
+      const r = await apiFetch(API + '/logs/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ retentionDays: n }) })
       const d = await r.json().catch(() => ({}))
       if (d && d.ok) {
         try { notify(t('logsKeepSaved').replace('{n}', String(n)).replace('{r}', String(d.removed || 0)), true) } catch { /* 忽略 */ }
@@ -7855,7 +7946,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
   /** 清理 30 天前的日志。 */
   const cleanupLogs = async () => {
     try {
-      const r = await fetch(API + '/logs/cleanup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ days: 30 }) })
+      const r = await apiFetch(API + '/logs/cleanup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ days: 30 }) })
       const d = await r.json().catch(() => ({}))
       try { notify(d && d.ok ? t('logsCleaned').replace('{n}', String(d.removed)) : ((d && d.error) || t('logsCleanFail')), !!(d && d.ok)) } catch { /* 忽略 */ }
       loadLogs()
@@ -9752,7 +9843,7 @@ function DynamicDbPortCard({ t, set }) {
   const [msg, setMsg] = useState(null)
 
   const load = useCallback(async () => {
-    const d = await fetch(API + '/overview').then((r) => r.json()).catch(() => null)
+    const d = await apiFetch(API + '/overview').then((r) => r.json()).catch(() => null)
     if (d && d.ok) {
       setOv(d)
       const base = String(d.dbPath || '').split(/[\\/]/).pop() || ''
@@ -9766,7 +9857,7 @@ function DynamicDbPortCard({ t, set }) {
     const name = dbName.trim()
     if (!name) return setMsg({ kind: 'bad', text: t('dynNeedName') })
     setBusy('db')
-    const d = await fetch(API + '/db/rename', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) }).then((r) => r.json()).catch(() => null)
+    const d = await apiFetch(API + '/db/rename', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) }).then((r) => r.json()).catch(() => null)
     setBusy('')
     setMsg(d && d.ok
       ? { kind: 'ok', text: t('dynRenamed') + '：' + d.from + ' → ' + d.to + (d.moved ? '（' + Math.round((d.bytes || 0) / 1024) + ' KB）' : '') }
@@ -9778,7 +9869,7 @@ function DynamicDbPortCard({ t, set }) {
     const n = Number(port)
     if (!Number.isInteger(n) || n < 1 || n > 65535) return setMsg({ kind: 'bad', text: t('dynBadPort') })
     setBusy('port')
-    const d = await fetch(API + '/web/port', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ port: n }) }).then((r) => r.json()).catch(() => null)
+    const d = await apiFetch(API + '/web/port', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ port: n }) }).then((r) => r.json()).catch(() => null)
     setBusy('')
     if (!d || !d.ok) return setMsg({ kind: 'bad', text: (d && d.error) || t('dynFail') })
     setMsg({ kind: 'ok', text: t('dynPortSwitched') + ' → ' + (d.url || ('http://127.0.0.1:' + d.port)) + '（' + t('dynReopen') + '）' })
@@ -9849,7 +9940,7 @@ function AgentMcpMountCard({ t, form, set }) {
   const [showTech, setShowTech] = useState(false)
 
   const j = async (path, init) => {
-    const r = await fetch(API + path, { ...init, headers: { 'content-type': 'application/json', ...(init && init.headers) } })
+    const r = await apiFetch(API + path, { ...init, headers: { 'content-type': 'application/json', ...(init && init.headers) } })
     return await r.json().catch(() => null)
   }
   const load = useCallback(async () => {
@@ -10093,7 +10184,7 @@ function PeerPairCard({ t }) {
   const [peerStats, setPeerStats] = useState({})  // { peerId: {total, byKind} }
 
   const j = async (path, init) => {
-    const r = await fetch(API + path, { ...init, headers: { 'content-type': 'application/json', ...(init && init.headers) } })
+    const r = await apiFetch(API + path, { ...init, headers: { 'content-type': 'application/json', ...(init && init.headers) } })
     return await r.json().catch(() => null)
   }
   const load = useCallback(async () => {
@@ -10362,7 +10453,7 @@ function EmbeddingPanel({ t, hidden }) {
 
   const getJson = useCallback(async (path) => {
     try {
-      const r = await fetch(API + path)
+      const r = await apiFetch(API + path)
       if (!r) return null
       if (r.status === 404) return { __missing: true }
       return await r.json()
@@ -10410,7 +10501,7 @@ function EmbeddingPanel({ t, hidden }) {
   const post = async (path, body) => {
     setBusy(path); setNote(null)
     try {
-      const r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then((x) => x.json()).catch(() => null)
+      const r = await apiFetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then((x) => x.json()).catch(() => null)
       const fresh = await load()
       return { r, fresh }
     } catch (e) { setNote({ ok: false, text: String((e && e.message) || e) }); return { r: null, fresh: null } }
@@ -11181,7 +11272,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   const loadArchived = async () => {
     setJunkBusy(true); setJunkErr('')
     try {
-      const r = await fetch(API + '/cards?status=archived&limit=200')
+      const r = await apiFetch(API + '/cards?status=archived&limit=200')
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d.ok) { setJunkErr((d && d.error) || ('HTTP ' + r.status)); setArchived(null) }
       else setArchived({ cards: d.cards || [], total: d.total || 0 })
@@ -11204,7 +11295,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   const cleanNow = async () => {
     setJunkBusy(true); setJunkErr(''); setJunkLast(null)
     try {
-      const r = await fetch(API + '/junk/scan?limit=500')
+      const r = await apiFetch(API + '/junk/scan?limit=500')
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d.ok) { setJunkErr((d && d.error) || ('HTTP ' + r.status)); return }
       setJunk(d)
@@ -11245,7 +11336,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
     let alive = true
     ;(async () => {
       try {
-        const d = await fetch(API + '/junk/auto').then((x) => x.json()).catch(() => null)
+        const d = await apiFetch(API + '/junk/auto').then((x) => x.json()).catch(() => null)
         if (!alive || !d || !d.ok) return
         if (d.config) setAutoCfg(d.config)
         setAutoState({ lastRunAt: d.lastRunAt || 0, lastReport: d.lastReport || null })
@@ -11256,7 +11347,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   /** 保存后回读一次：让「上次运行 / 下次到期」立刻是服务端真值 */
   const reloadAutoState = async () => {
     try {
-      const d = await fetch(API + '/junk/auto').then((x) => x.json()).catch(() => null)
+      const d = await apiFetch(API + '/junk/auto').then((x) => x.json()).catch(() => null)
       if (d && d.ok) {
         if (d.config) setAutoCfg(d.config)
         setAutoState({ lastRunAt: d.lastRunAt || 0, lastReport: d.lastReport || null })
@@ -11469,7 +11560,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
         junkAutoIntervalHours: Number(aCfg.intervalHours) || 24,
         junkAutoMaxPerRun: Number(aCfg.maxPerRun) || 200,
       }
-      const r = await fetch(API + '/junk/auto', {
+      const r = await apiFetch(API + '/junk/auto', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ save: payload }),
       })
@@ -11485,7 +11576,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   const runAutoDryRun = async () => {
     setJunkBusy(true); setJunkErr(''); setAutoDry(null)
     try {
-      const r = await fetch(API + '/junk/auto', {
+      const r = await apiFetch(API + '/junk/auto', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dryRun: true }),
@@ -11494,7 +11585,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
       if (!r.ok || !d.ok) setJunkErr((d && d.error) || ('HTTP ' + r.status))
       else {
         setAutoDry(d)
-        const s = await (await fetch(API + '/junk/auto')).json().catch(() => null)
+        const s = await (await apiFetch(API + '/junk/auto')).json().catch(() => null)
         if (s && s.ok) setAutoState({ lastRunAt: s.lastRunAt, lastReport: s.lastReport })
       }
     } catch (e) { setJunkErr(String((e && e.message) || e)) }
@@ -11504,7 +11595,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   const scanJunkNow = async () => {
     setJunkBusy(true); setJunkErr(''); setJunkLast(null)
     try {
-      const r = await fetch(API + '/junk/scan?limit=200')
+      const r = await apiFetch(API + '/junk/scan?limit=200')
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d.ok) { setJunkErr((d && d.error) || ('HTTP ' + r.status)); setJunk(null) }
       else setJunk(d)
@@ -11546,7 +11637,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
         const payload = { action: st.action, dryRun: false }
         if (st.filter) payload.filter = st.filter
         else payload.paths = st.paths
-        const r = await fetch(API + '/cards/bulk', {
+        const r = await apiFetch(API + '/cards/bulk', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -11609,7 +11700,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
     let alive = true
     ;(async () => {
       try {
-        // 必须问**本机**：云端模式下 fetch(API + ...) 会被重写到云端，
+        // 必须问**本机**：云端模式下 apiFetch(API + ...) 会被重写到云端，
       // 那样 localVault 会变成服务器上的路径，本地库在界面上就没了。
       const r = await fetchLocal('/overview')
         const d = await r.json().catch(() => ({}))
@@ -11688,7 +11779,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   /**
    * 管理面请求：**显式带管理令牌，并走未打补丁的原始 fetch**。
    *
-   * 为什么不能用 `fetch(API + path)`：文件顶部的 `applyCloudConn` 把全局 fetch 包了一层，
+   * 为什么不能用 `apiFetch(API + path)`：文件顶部的 `applyCloudConn` 把全局 fetch 包了一层，
    * 会给请求注入**租户** `Authorization`（见 `globalThis.fetch = (input, init) => …`）。
    * 管理面拿到租户令牌必然 403；更糟的是 403 会累计云端熔断计数（三次就把整个面板踢回本地库）。
    * 所以这里自己拼绝对地址（apiPrefix()）+ `__meRawFetch`，头里只放管理令牌。
@@ -11896,7 +11987,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   const checkVersion = useCallback(async (force, silent = false) => {
     if (!silent) setBusy('version')
     try {
-      const d = await fetch(API + '/version-check' + (force ? '?force=1' : '')).then((r) => r.json())
+      const d = await apiFetch(API + '/version-check' + (force ? '?force=1' : '')).then((r) => r.json())
       if (d && d.ok) {
         setVc(d)
         if (force) notify(d.updateAvailable ? t('vcLatest') + ' v' + d.latest : t('vcUpToDate'))
@@ -12209,7 +12300,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
     setResetJob(null)
     setResetInfo(null)
     try {
-      const d = await fetch(API + '/factory-reset', {
+      const d = await apiFetch(API + '/factory-reset', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dryRun: true }),
       }).then((r) => r.json()).catch(() => null)
@@ -12231,7 +12322,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
     try {
       await new Promise((r) => setTimeout(r, 220))   // 让「备份中」这一帧可见
       setResetJob({ phase: 'clear', pct: 55 })
-      const d = await fetch(API + '/factory-reset', {
+      const d = await apiFetch(API + '/factory-reset', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirm: t('resetConfirmWord'), expected: t('resetConfirmWord') }),
       }).then((r) => r.json()).catch(() => null)
@@ -12750,7 +12841,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   /** 拉当前生效的域名基座（/cloud/conn 下发）。免费版也要拉 —— placeholder 与提示文案靠它。 */
   const loadCloudDomains = async () => {
     try {
-      const r = await fetch(API + '/cloud/conn', { headers: { Accept: 'application/json' } })
+      const r = await apiFetch(API + '/cloud/conn', { headers: { Accept: 'application/json' } })
       const d = await r.json().catch(() => ({}))
       if (d && d.ok && d.domains && d.domains.memUrl) setCloudDomains(d.domains)
     } catch { /* 拿不到就用备案默认值 */ }
@@ -12810,7 +12901,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
     setImportJob({ importing: true, dir: 'up', done: 0, total: 0, imported: 0, duplicate: 0, err: '' })
     try {
       // ① 从**本地**导出（API 是相对前缀 = 本机），要正文必须走 /export
-      const exp = await fetch(API + '/export')
+      const exp = await apiFetch(API + '/export')
       if (!exp.ok) throw new Error('本地导出失败 HTTP ' + exp.status)
       const data = await exp.json()
       const cards = Array.isArray(data.cards) ? data.cards : []
@@ -12949,7 +13040,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
     if (busy) return
     setBusy('restart')
     try {
-      const raw = await fetch(API + '/restart-self', { method: 'POST' })
+      const raw = await apiFetch(API + '/restart-self', { method: 'POST' })
       // 旧版宿主根本没有这个路由：直说「本页所在进程是旧版，请重启桌面版/DSH 或用命令」，
       // 而不是把 404 抛成一句「未知接口」让用户去猜（实测：DSH 设置页 → 旧宿主 → 404）。
       if (raw.status === 404 || raw.status === 405) {
@@ -13196,7 +13287,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   }
   // 单智能体安装/卸载 MCP：POST /mcp/action，操作后刷新状态
   const refreshSetup = async () => {
-    try { const s = await fetch(API + '/setup-status', { cache: 'no-store' }).then((r) => r.json()); if (s && s.ok) setSetupStatus(s) } catch { /* 探测失败保持旧数据 */ }
+    try { const s = await apiFetch(API + '/setup-status', { cache: 'no-store' }).then((r) => r.json()); if (s && s.ok) setSetupStatus(s) } catch { /* 探测失败保持旧数据 */ }
   }
   const mcpAction = async (agent, action) => {
     setBusy(agent + action)
@@ -13480,7 +13571,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
                 <button type="button" className="mc-btn" disabled={!!busy} onClick={async () => {
                   setBusy('skills')
                   try {
-                    const r = await fetch(API + '/skills/sync', { method: 'POST' }).then((x) => x.json()).catch(() => null)
+                    const r = await apiFetch(API + '/skills/sync', { method: 'POST' }).then((x) => x.json()).catch(() => null)
                     if (r && r.ok) {
                       if (Array.isArray(r.updates) && r.updates.length) {
                         try { window.dispatchEvent(new CustomEvent('me-skill-updates', { detail: { updates: r.updates } })) } catch { /* 非浏览器环境忽略 */ }
@@ -13737,7 +13828,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
                 <button type="button" className="mc-btn" disabled={!!busy} onClick={async () => {
                   setBusy('digest')
                   try {
-                    const r = await fetch(API + '/news/digest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }).then((x) => x.json()).catch(() => null)
+                    const r = await apiFetch(API + '/news/digest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }).then((x) => x.json()).catch(() => null)
                     if (r && r.ok) {
                       setDigestPreview(r.text || '')
                       notify((r.digest && r.digest.items && r.digest.items.length) ? t('newsDigestDone') : t('newsDigestEmpty'), true)
@@ -13862,7 +13953,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
                 <button type="button" className="mc-btn" disabled={!!busy} onClick={async () => {
                     setBusy('llmtest')
                     try {
-                      const r = await fetch(API + '/llm-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: form.captureProvider || '', model: form.captureModel || '', firstOnly: form.captureFirstOnly === true }) }).then((x) => x.json())
+                      const r = await apiFetch(API + '/llm-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: form.captureProvider || '', model: form.captureModel || '', firstOnly: form.captureFirstOnly === true }) }).then((x) => x.json())
                       if (r && r.ok) notify(t('llmTestOk') + '：' + r.route.provider + (r.route.model ? '/' + r.route.model : '') + ' · ' + r.ms + 'ms · ' + t('llmCandidates') + ' ' + r.candidates)
                       else notify(t('llmTestFail') + '：' + ((r && (r.failure ? (r.failure.code + ' ' + r.failure.message) : r.error)) || '?'), false)
                     } catch (e) { notify(t('llmTestFail') + '：' + String((e && e.message) || e), false) }
@@ -15095,7 +15186,7 @@ function AuditPanel({ t, onReload, version, spaceAll, spaceName, onPickSpace }) 
         const ep = status === 'approved' ? 'audit/approve' : status === 'rejected' ? 'audit/reject' : 'delete'
         try {
           const body = status === 'approved' && opts.kind ? { path: p, kind: opts.kind } : null
-          const r = await fetch(API + '/' + ep + (body ? '' : '?path=' + encodeURIComponent(p) + (status === 'delete' ? '&permanent=0' : '')), body ? {
+          const r = await apiFetch(API + '/' + ep + (body ? '' : '?path=' + encodeURIComponent(p) + (status === 'delete' ? '&permanent=0' : '')), body ? {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
@@ -15151,7 +15242,7 @@ function AuditPanel({ t, onReload, version, spaceAll, spaceName, onPickSpace }) 
     if (!window.confirm(t('reclassify') + '？只处理自动沉淀的待审原文卡，不改人工卡。')) return
     setBusy('reclassify')
     try {
-      const r = await fetch(API + '/reclassify').then((x) => x.json())
+      const r = await apiFetch(API + '/reclassify').then((x) => x.json())
       if (r && r.ok) notify(t('reclassify') + '：' + r.changed + ' / ' + r.scanned)
       else notify(t('toastFailed') + ': ' + ((r && r.error) || 'HTTP'), false)
       await load(); if (onReload) onReload()
@@ -15166,7 +15257,7 @@ function AuditPanel({ t, onReload, version, spaceAll, spaceName, onPickSpace }) 
     if (!window.confirm(t('redistillConfirm'))) return
     setBusy('redistill')
     try {
-      const r = await fetch(API + '/audit/redistill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }).then((x) => x.json())
+      const r = await apiFetch(API + '/audit/redistill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }).then((x) => x.json())
       if (r && r.ok) {
         notify(t('redistillOk') + (r.title ? '：' + r.title : ''))
         setBodies((b) => { const n = { ...b }; delete n[path]; return n })
@@ -15640,7 +15731,7 @@ function NewsFeedPanel({ t, mode, version }) {
       const qs = new URLSearchParams({ period: mode === 'month' ? 'month' : 'today', lang: 'all' })
       // follows=1：把关注命中并进主 feed（服务端 30 分钟 TTL，不会每次打外网）
       qs.set('follows', '1')
-      const r = await fetch(API + '/news/feed?' + qs.toString()).then((x) => x.json())
+      const r = await apiFetch(API + '/news/feed?' + qs.toString()).then((x) => x.json())
       if (!r || !r.ok) throw new Error((r && r.error) || t('newsFeedError'))
       setItems(r.items || [])
       if (Array.isArray(r.follows)) setFollows(r.follows)
@@ -15661,7 +15752,7 @@ function NewsFeedPanel({ t, mode, version }) {
   // 关注列表 + 域枚举单独拉：feed 只负责条目，关注元数据不该混在条目响应里。
   const loadFollows = useCallback(async () => {
     try {
-      const r = await fetch(API + '/news/follows').then((x) => x.json())
+      const r = await apiFetch(API + '/news/follows').then((x) => x.json())
       if (r && r.ok) { setFollows(r.follows || []); setDomainEnum(r.domains || []) }
     } catch { /* 关注列表拉不到不影响主 feed */ }
   }, [])
@@ -15670,7 +15761,7 @@ function NewsFeedPanel({ t, mode, version }) {
   const refresh = async () => {
     setLoading(true)
     try {
-      const r = await fetch(API + '/news/feed/refresh', { method: 'POST' }).then((x) => x.json())
+      const r = await apiFetch(API + '/news/feed/refresh', { method: 'POST' }).then((x) => x.json())
       if (!r || !r.ok) throw new Error((r && r.error) || t('newsFeedError'))
       await load()
       notify(t('newsUpdatedAt') + ' ' + new Date().toLocaleTimeString())
@@ -15762,7 +15853,7 @@ function NewsFeedPanel({ t, mode, version }) {
     if (!text) { notify(t('newsFollowNoQuery'), false); return }
     setFollowBusy(true)
     try {
-      const r = await fetch(API + '/news/follows/preview', {
+      const r = await apiFetch(API + '/news/follows/preview', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }),
       }).then((x) => x.json())
       if (!r || !r.ok) throw new Error((r && r.error) || t('newsFollowFail'))
@@ -15780,7 +15871,7 @@ function NewsFeedPanel({ t, mode, version }) {
     if (!followDraft) return
     setFollowBusy(true)
     try {
-      const r = await fetch(API + '/news/follows', {
+      const r = await apiFetch(API + '/news/follows', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: followDraft.query, domains: followDraft.domains, label: followDraft.label, sourceIds: followDraft.sourceIds || [] }),
       }).then((x) => x.json())
@@ -15793,7 +15884,7 @@ function NewsFeedPanel({ t, mode, version }) {
   }
   const dropFollow = async (id) => {
     try {
-      const r = await fetch(API + '/news/follows?id=' + encodeURIComponent(id), { method: 'DELETE' }).then((x) => x.json())
+      const r = await apiFetch(API + '/news/follows?id=' + encodeURIComponent(id), { method: 'DELETE' }).then((x) => x.json())
       if (!r || !r.ok) throw new Error((r && r.error) || t('newsFollowFail'))
       if (followFilter === id) setFollowFilter('')
       notify(t('newsFollowRemoved'))
@@ -16054,7 +16145,7 @@ function MyNewsPanel({ t, version, onUnreadChange }) {
     if (category) qs.set('category', category)
     if (unreadOnly) qs.set('unread', '1')
     try {
-      const r = await fetch(API + '/news?' + qs.toString()).then((x) => x.json())
+      const r = await apiFetch(API + '/news?' + qs.toString()).then((x) => x.json())
       if (!r || !r.ok) throw new Error((r && r.error) || 'load failed')
       setItems(r.items || [])
       setCategories(r.categories || [])
@@ -16070,7 +16161,7 @@ function MyNewsPanel({ t, version, onUnreadChange }) {
   const openNews = async (item) => {
     setSelectedId(item.id)
     try {
-      const r = await fetch(API + '/news/item?id=' + encodeURIComponent(item.id)).then((x) => x.json())
+      const r = await apiFetch(API + '/news/item?id=' + encodeURIComponent(item.id)).then((x) => x.json())
       if (!r || !r.ok) throw new Error((r && r.error) || 'load failed')
       setDetail(r.item)
       if (!r.item.read) await setRead(item.id, true)
@@ -16081,7 +16172,7 @@ function MyNewsPanel({ t, version, onUnreadChange }) {
 
   const setRead = async (id, read) => {
     try {
-      const r = await fetch(API + '/news/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, read }) }).then((x) => x.json())
+      const r = await apiFetch(API + '/news/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, read }) }).then((x) => x.json())
       if (!r || !r.ok) throw new Error((r && r.error) || 'read failed')
       setDetail((d) => (d && d.id === id ? { ...d, read: !!read } : d))
       await load()
@@ -16097,7 +16188,7 @@ function MyNewsPanel({ t, version, onUnreadChange }) {
       // 列表接口不带正文；编辑列表项时先取完整正文，避免保存成空卡。
       if (!src.body) {
         try {
-          const r = await fetch(API + '/news/item?id=' + encodeURIComponent(src.id)).then((x) => x.json())
+          const r = await apiFetch(API + '/news/item?id=' + encodeURIComponent(src.id)).then((x) => x.json())
           if (r && r.ok) src = r.item
         } catch { /* 取不到就按空正文打开，用户可重新输入 */ }
       }
@@ -16138,7 +16229,7 @@ function MyNewsPanel({ t, version, onUnreadChange }) {
         body: editor.body,
         created: editor.created,
       }
-      const r = await fetch(API + '/news/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then((x) => x.json())
+      const r = await apiFetch(API + '/news/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then((x) => x.json())
       if (!r || !r.ok) throw new Error((r && r.error) || 'save failed')
       setEditor(null)
       setSelectedId(r.item.id)
@@ -16156,7 +16247,7 @@ function MyNewsPanel({ t, version, onUnreadChange }) {
     if (!window.confirm(t('newsDeleteConfirm'))) return
     setBusy('delete')
     try {
-      const r = await fetch(API + '/news/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id }) }).then((x) => x.json())
+      const r = await apiFetch(API + '/news/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id }) }).then((x) => x.json())
       if (!r || !r.ok) throw new Error((r && r.error) || 'delete failed')
       if (selectedId === item.id) { setSelectedId(''); setDetail(null) }
       await load()
@@ -16299,7 +16390,7 @@ function RecoverPanel({ t, onReload, version }) {
     setBusy(act + p)
     try {
       const url = act === 'restore' ? '/recycle/restore' : '/recycle/purge'
-      const r = await fetch(API + url + '?path=' + encodeURIComponent(p))
+      const r = await apiFetch(API + url + '?path=' + encodeURIComponent(p))
       const d = await r.json().catch(() => null)
       await load(); if (onReload) onReload()
       // 以前这里 catch{} 吞掉一切 + 不给成功提示，用户看到的就是「点了没反应」
@@ -16330,7 +16421,7 @@ function RecoverPanel({ t, onReload, version }) {
             if (!window.confirm(t('recyclePurgeAllConfirm').split('{n}').join(String(items.length)))) return
             setBusy('purgeAll')
             try {
-              const r = await fetch(API + '/recycle/purge-all', { method: 'POST' })
+              const r = await apiFetch(API + '/recycle/purge-all', { method: 'POST' })
               const d = await r.json().catch(() => null)
               await load(); if (onReload) onReload()
               if (r.ok && (!d || d.ok !== false)) notify(t('toastPurgeAll').split('{n}').join(String(d && d.purged != null ? d.purged : items.length)), true)
@@ -16568,7 +16659,7 @@ function BackupCard({ t, notify }) {
   }
   const load = useCallback(async () => {
     try {
-      const r = await fetch(API + '/backup/status').then((x) => x.json())
+      const r = await apiFetch(API + '/backup/status').then((x) => x.json())
       if (!r || !r.ok) {
         // 老宿主还没有 /backup/* 路由（404 / 未知接口）→ 说清是「要重启」而不是「备份坏了」
         const msg = String((r && r.error) || '')
@@ -16586,7 +16677,7 @@ function BackupCard({ t, notify }) {
   const saveConfig = async (patch) => {
     setBusy('config')
     try {
-      const r = await fetch(API + '/backup/config', {
+      const r = await apiFetch(API + '/backup/config', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch || {}),
       }).then((x) => x.json())
       if (r && r.ok) { notify(t('backupSaved')); await load() }
@@ -16605,7 +16696,7 @@ function BackupCard({ t, notify }) {
   const backupNow = async () => {
     setBusy('backup')
     try {
-      const r = await fetch(API + '/backup', {
+      const r = await apiFetch(API + '/backup', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
       }).then((x) => x.json())
       if (r && r.ok) {
@@ -16646,7 +16737,7 @@ function BackupCard({ t, notify }) {
       const chunk = 0x8000
       for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk))
       const data = btoa(bin)
-      const r = await fetch(API + '/backup/import', {
+      const r = await apiFetch(API + '/backup/import', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data, name: file.name }),
       }).then((x) => x.json()).catch(() => null)
       if (r && r.ok) {
@@ -16657,7 +16748,7 @@ function BackupCard({ t, notify }) {
         // 改成先探活再刷新：/health 通了才 reload，最多等 ~30s。
         const reloadWhenUp = async (left) => {
           try {
-            const h = await fetch(API + '/health', { cache: 'no-store' })
+            const h = await apiFetch(API + '/health', { cache: 'no-store' })
             if (h.ok) { location.reload(); return }
           } catch { /* 还没起来，继续等 */ }
           if (left <= 0) { try { location.reload() } catch { /* 忽略 */ } return }
@@ -16769,7 +16860,7 @@ function LibraryAdmin({ t, tab, onReload, version, onOpenCard }) {
     const q = String(title || '')
     const open = async (p, st) => {
       try {
-        const d = await fetch(API + '/card?path=' + encodeURIComponent(p) + (st ? '&status=' + encodeURIComponent(st) : '')).then((r) => r.json())
+        const d = await apiFetch(API + '/card?path=' + encodeURIComponent(p) + (st ? '&status=' + encodeURIComponent(st) : '')).then((r) => r.json())
         if (d && d.ok) { setLogPreview({ path: d.path, title: title || d.title || '', text: d.text || '', kind: d.kind || '' }); return true }
       } catch { /* 忽略 */ }
       return false
@@ -16777,7 +16868,7 @@ function LibraryAdmin({ t, tab, onReload, version, onOpenCard }) {
     if (path && await open(path)) return
     if (q) {
       try {
-        const rr = await fetch(API + '/cards?status=all&q=' + encodeURIComponent(q) + '&limit=20').then((r) => r.json())
+        const rr = await apiFetch(API + '/cards?status=all&q=' + encodeURIComponent(q) + '&limit=20').then((r) => r.json())
         const hit = (rr.cards || []).find((c) => c.path === path || c.title === q)
         if (hit && await open(hit.path, hit.status)) return
       } catch { /* 忽略 */ }
@@ -16797,7 +16888,7 @@ function LibraryAdmin({ t, tab, onReload, version, onOpenCard }) {
   const runAlign = useCallback(async () => {
     setBusy('align')
     try {
-      const r = await fetch(API + '/align').then((x) => x.json())
+      const r = await apiFetch(API + '/align').then((x) => x.json())
       if (r && r.findings) setAlign(r)
       else notify(t('alignFail'), false)
     } catch { notify(t('alignFail'), false) }
@@ -16807,7 +16898,7 @@ function LibraryAdmin({ t, tab, onReload, version, onOpenCard }) {
     if (!window.confirm(t('alignFixConfirm'))) return
     setBusy('alignfix')
     try {
-      const r = await fetch(API + '/setup-run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((x) => x.json())
+      const r = await apiFetch(API + '/setup-run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((x) => x.json())
       if (r && r.ok) { notify(t('alignFixed')); await runAlign() } else notify(t('alignFail'), false)
     } catch { notify(t('alignFail'), false) }
     finally { setBusy('') }
@@ -16929,7 +17020,7 @@ function LibraryAdmin({ t, tab, onReload, version, onOpenCard }) {
   const scanGoals = useCallback(async () => {
     setBusy('goals')
     try {
-      const r = await fetch(API + '/refine-goals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limit: 30 }) }).then((x) => x.json())
+      const r = await apiFetch(API + '/refine-goals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limit: 30 }) }).then((x) => x.json())
       if (r && r.ok) setGoals(r)
       else notify((r && r.error) || t('goalFail'), false)
     } catch { notify(t('goalFail'), false) }
@@ -16938,7 +17029,7 @@ function LibraryAdmin({ t, tab, onReload, version, onOpenCard }) {
   const keepCluster = async (c) => {
     setBusy('goalskeep')
     try {
-      const r = await fetch(API + '/refine-goals-keep', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: c.members.map((m) => m.path) }) }).then((x) => x.json())
+      const r = await apiFetch(API + '/refine-goals-keep', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: c.members.map((m) => m.path) }) }).then((x) => x.json())
       if (r && r.ok) {
         notify(t('goalDone'))
         setGoals((prev) => (prev ? { ...prev, clusters: (prev.clusters || []).filter((z) => z.goal !== c.goal) } : prev))
@@ -16950,7 +17041,7 @@ function LibraryAdmin({ t, tab, onReload, version, onOpenCard }) {
     if (!window.confirm(t('mergeConfirm'))) return
     setBusy('goalsmerge')
     try {
-      const r = await fetch(API + '/merge?paths=' + encodeURIComponent(c.members.map((m) => m.path).join(','))).then((x) => x.json())
+      const r = await apiFetch(API + '/merge?paths=' + encodeURIComponent(c.members.map((m) => m.path).join(','))).then((x) => x.json())
       if (r && r.ok) {
         notify(t('goalMerged'))
         setGoals((prev) => (prev ? { ...prev, clusters: (prev.clusters || []).filter((z) => z.goal !== c.goal) } : prev))
@@ -17565,7 +17656,7 @@ function FeedbackModal({ t, onClose }) {
   const notify = (msg) => { setToast(msg); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 2400) }
   useEffect(() => {
     let alive = true
-    fetch(API + '/diagnostics')
+    apiFetch(API + '/diagnostics')
       .then((r) => r.json())
       .then((d) => { if (!alive) return; if (d && d.ok) { setDiag(String(d.diagnostics || '')); setVersion(String(d.version || '')) } else setFailed(true) })
       .catch(() => { if (alive) setFailed(true) })

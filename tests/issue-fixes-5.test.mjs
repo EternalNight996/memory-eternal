@@ -101,7 +101,9 @@ test('#28 姊妹现场：常驻实例**没在跑**时也必须给重启按钮 + 
 test('客户端：iframe 走同源壳，只有旧宿主才回落常驻实例地址（源码守卫）', () => {
   const client = read('src/client/index.tsx')
   assert.match(client, /useState\(API \+ '\/ui\/app'\)/, 'iframe 默认地址应是同源壳')
-  assert.match(client, /fetch\(API \+ '\/ui\/app', \{ method: 'HEAD' \}\)/, '要先探同源壳是否可用')
+  // 允许走 apiFetch（0.61.3 起所有 API 请求统一入口，命中 429 会关闸停刷）；
+  // 这里只钉「要先探同源壳是否可用」，不锁死底层函数名。
+  assert.match(client, /(?:apiFetch|fetch)\(API \+ '\/ui\/app', \{ method: 'HEAD' \}\)/, '要先探同源壳是否可用')
   assert.match(client, /const fallback = \(\) => fetch\('\/api\/web-info'\)/, '旧宿主（404）才回落 web-info（前缀 0.50 起归一成 /api）')
   assert.match(client, /root\.endsWith\('\/ui\/app'\) \? '\?' : '\/\?'/, '同源壳与独立实例的 ?tab= 拼接都要正确')
 })

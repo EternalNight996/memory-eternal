@@ -49,8 +49,9 @@ test('新增的 junk* i18n key 不与既有 key 撞名', () => {
 })
 
 test('面板真的调了扫描与批量处置接口', () => {
-  assert.match(src, /fetch\(API \+ '\/junk\/scan/, '要调 /junk/scan')
-  assert.match(src, /fetch\(API \+ '\/cards\/bulk'/, '要调 /cards/bulk')
+  // 允许 apiFetch（0.61.3 起统一走额度闸门入口）；这里只钉「必须真的调扫描接口」
+  assert.match(src, /(?:apiFetch|fetch)\(API \+ '\/junk\/scan/, '要调 /junk/scan')
+  assert.match(src, /(?:apiFetch|fetch)\(API \+ '\/cards\/bulk'/, '要调 /cards/bulk')
 })
 
 test('真执行必须显式 dryRun:false（后端默认 true，漏传等于没做）', () => {
@@ -88,7 +89,7 @@ test('归档管理：有查看/全部恢复入口，且调对了接口', () => {
   // 「归档 = 藏起来」但不能是"找不回来"，否则用户不敢用归档
   assert.match(src, /junkLoadArchived/, '要有「查看归档」文案')
   assert.match(src, /junkRestoreAll/, '要有「全部恢复」文案')
-  assert.match(src, /fetch\(API \+ '\/cards\?status=archived/, '要拉归档列表')
+  assert.match(src, /(?:apiFetch|fetch)\(API \+ '\/cards\?status=archived/, '要拉归档列表')
   assert.match(src, /action: 'restore', paths: list/, '全部恢复要复用批量处置')
 })
 

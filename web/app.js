@@ -11016,6 +11016,80 @@
   // src/client/qr.js
   var import_qrcode = __toESM(require_qrcode(), 1);
 
+  // src/client/quota-gate.js
+  var DEFAULT_BLOCK_MS = 60 * 1e3;
+  var DEVICE_LIMIT_BLOCK_MS = 5 * 60 * 1e3;
+  function parseRetryAfter(value, now = Date.now()) {
+    const raw = String(value == null ? "" : value).trim();
+    if (!raw) return 0;
+    const secs = Number(raw);
+    if (Number.isFinite(secs) && secs >= 0) return Math.min(secs * 1e3, 10 * 60 * 1e3);
+    const at = Date.parse(raw);
+    if (Number.isFinite(at)) return Math.max(0, Math.min(at - now, 10 * 60 * 1e3));
+    return 0;
+  }
+  __name(parseRetryAfter, "parseRetryAfter");
+  function createQuotaGate({ now = /* @__PURE__ */ __name(() => Date.now(), "now") } = {}) {
+    let until = 0;
+    let lastReason = "";
+    let lastLimit = 0;
+    let lastUsed = 0;
+    let hits = 0;
+    return {
+      /** 闸门是否关着；返回还要等多少毫秒（0 = 通行）。 */
+      waitMs() {
+        const left = until - now();
+        return left > 0 ? left : 0;
+      },
+      isBlocked() {
+        return this.waitMs() > 0;
+      },
+      /** 429（或 Remaining=0）时调用；返回关到什么时候。 */
+      trip({ retryAfter = 0, remaining = null, reason = "quota" } = {}) {
+        const wait = Number(retryAfter) > 0 ? Number(retryAfter) : DEFAULT_BLOCK_MS;
+        const next = now() + wait;
+        if (next > until) {
+          until = next;
+          lastReason = String(reason || "quota");
+        }
+        hits++;
+        return until;
+      },
+      /** 从响应头读取额度信息（不改状态，只判断要不要关闸）。 */
+      observe(headers = {}) {
+        const get = /* @__PURE__ */ __name((k) => typeof headers.get === "function" ? headers.get(k) : headers[k] ?? headers[k.toLowerCase()], "get");
+        const remainRaw = get("x-ratelimit-remaining");
+        const limitRaw = get("x-ratelimit-limit");
+        const remain = remainRaw == null ? null : Number(remainRaw);
+        const limit = limitRaw == null ? 0 : Number(limitRaw);
+        if (Number.isFinite(limit) && limit > 0) lastLimit = limit;
+        if (remain === 0) this.trip({ retryAfter: parseRetryAfter(get("retry-after"), now()), remaining: 0, reason: "remaining-0" });
+        return { remaining: remain, limit: lastLimit };
+      },
+      /**
+       * 403 device_limit：本机被「设备数上限」挡住（用户现场：另一台设备测试 → 一直重试）。
+       *
+       * 与 429 的区别：这个不会自己好，必须用户去控制台删旧设备或升级套餐。
+       * 所以冻结更久（默认 5 分钟），并在 state() 里带上 limit/used 供横幅展示。
+       */
+      tripDevice({ limit = 0, used = 0, retryAfter = DEVICE_LIMIT_BLOCK_MS } = {}) {
+        if (Number(limit) > 0) lastLimit = Number(limit);
+        lastUsed = Number(used) || 0;
+        return this.trip({ retryAfter, reason: "device_limit" });
+      },
+      /** 面板展示用。 */
+      state() {
+        return { waitMs: this.waitMs(), reason: lastReason, limit: lastLimit, used: lastUsed, hits };
+      },
+      /** 手动「立即重试」：清掉闸门（用户明确动作，允许再试一次）。 */
+      reset() {
+        until = 0;
+        lastReason = "";
+      }
+    };
+  }
+  __name(createQuotaGate, "createQuotaGate");
+
   // src/client/index.tsx
   var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
   var API = "/memory-eternal/api";
@@ -11051,6 +11125,78 @@
     } catch {
     }
   }, "setViewSpaceCookie");
+  var cloudQuotaGate = createQuotaGate();
+  var quotaBannerTimer = null;
+  function quotaBannerRender() {
+    if (typeof document === "undefined") return;
+    const left = cloudQuotaGate.waitMs();
+    let el = document.getElementById("me-quota-banner");
+    if (left <= 0) {
+      if (el) el.remove();
+      if (quotaBannerTimer) {
+        clearInterval(quotaBannerTimer);
+        quotaBannerTimer = null;
+      }
+      return;
+    }
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "me-quota-banner";
+      el.setAttribute("data-i18n", "off");
+      el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:14px;z-index:10000;display:flex;align-items:center;gap:12px;max-width:min(680px,92vw);padding:10px 16px;border-radius:10px;font:13px/1.6 system-ui,sans-serif;background:#3b2a12;border:1px solid #d29922;color:#f0c674;box-shadow:0 8px 24px rgba(0,0,0,.4)";
+      el.innerHTML = '<span id="me-quota-text"></span><button id="me-quota-retry" type="button" style="flex:none;padding:5px 12px;border-radius:8px;border:1px solid #d29922;background:transparent;color:#f0c674;cursor:pointer;font-size:12px">\u7ACB\u5373\u91CD\u8BD5</button>';
+      document.body.appendChild(el);
+      const btn = document.getElementById("me-quota-retry");
+      if (btn) btn.addEventListener("click", () => {
+        cloudQuotaGate.reset();
+        quotaBannerRender();
+        try {
+          location.reload();
+        } catch {
+        }
+      });
+    }
+    const txt = document.getElementById("me-quota-text");
+    if (txt) {
+      const qs = cloudQuotaGate.state();
+      const leftSec = Math.ceil(left / 1e3);
+      txt.textContent = qs.reason === "device_limit" ? "\u672C\u673A\u88AB\u4E91\u7AEF\u62D2\u7EDD\uFF1A\u5F53\u524D\u5957\u9910\u53EA\u5141\u8BB8 " + (qs.limit || 1) + " \u53F0\u8BBE\u5907\u540C\u65F6\u5728\u7EBF\uFF08\u5DF2\u7528 " + (qs.used || qs.limit || 1) + " \u53F0\uFF09\u3002\u8BF7\u5230\u63A7\u5236\u53F0\u300C\u5DF2\u8FDE\u63A5\u8BBE\u5907\u300D\u5220\u6389\u4E0D\u518D\u7528\u7684\u65E7\u8BBE\u5907\uFF0C\u518D\u70B9\u300C\u7ACB\u5373\u91CD\u8BD5\u300D\uFF1B\u6216\u5347\u7EA7\u5230\u56E2\u961F\u7248\uFF083 \u53F0\uFF09\u3002\u5DF2\u6682\u505C\u81EA\u52A8\u8BF7\u6C42\uFF0C" + leftSec + " \u79D2\u540E\u81EA\u52A8\u91CD\u8BD5\u3002" : "\u4E91\u7AEF\u8BBF\u95EE\u989D\u5EA6\u5DF2\u7528\u5B8C\uFF08" + (qs.limit || 150) + " \u6B21/\u5206\uFF09\uFF1A\u5DF2\u6682\u505C\u81EA\u52A8\u5237\u65B0\uFF0C" + leftSec + " \u79D2\u540E\u81EA\u52A8\u6062\u590D\u3002\uFF08\u6CA1\u8BA2\u66F4\u9AD8\u5957\u9910\u7684\u8BDD\uFF0C\u8BF7\u51CF\u5C11\u540C\u65F6\u6253\u5F00\u7684\u7A97\u53E3/\u8BBE\u5907\uFF09";
+    }
+    if (!quotaBannerTimer) {
+      quotaBannerTimer = setInterval(quotaBannerRender, 1e3);
+    }
+  }
+  __name(quotaBannerRender, "quotaBannerRender");
+  async function apiFetch(input, init) {
+    const wait = cloudQuotaGate.waitMs();
+    if (wait > 0) {
+      const err = new Error("\u4E91\u7AEF\u8BBF\u95EE\u989D\u5EA6\u5DF2\u7528\u5B8C\uFF0C" + Math.ceil(wait / 1e3) + " \u79D2\u540E\u81EA\u52A8\u6062\u590D");
+      err.code = "quota_blocked";
+      err.waitMs = wait;
+      throw err;
+    }
+    const res = await fetch(input, init);
+    try {
+      const head = res.headers;
+      if (head && typeof head.get === "function") cloudQuotaGate.observe(head);
+      if (res.status === 429) {
+        const ra = head && typeof head.get === "function" ? head.get("retry-after") : "";
+        cloudQuotaGate.trip({ retryAfter: parseRetryAfter(ra), reason: "rpm" });
+      } else if (res.status === 403) {
+        try {
+          const body = await res.clone().json();
+          if (body && body.code === "device_limit") {
+            cloudQuotaGate.tripDevice({ limit: body.limit, used: body.used });
+          }
+        } catch {
+        }
+      }
+      if (cloudQuotaGate.isBlocked()) quotaBannerRender();
+    } catch {
+    }
+    return res;
+  }
+  __name(apiFetch, "apiFetch");
   var LOCAL_PREFIX = API;
   var cloudToken = "";
   var CLOUD_CFG_KEY = "me-cloud-conn";
@@ -11503,6 +11649,12 @@
   }
   __name(emitCloudHealth, "emitCloudHealth");
   async function probeCloudHealth() {
+    if (cloudQuotaGate && cloudQuotaGate.isBlocked()) {
+      CLOUD_HEALTH.lastError = "\u989D\u5EA6\u5DF2\u7528\u5B8C\uFF0C\u6682\u505C\u63A2\u6D3B";
+      CLOUD_HEALTH.lastCheckAt = Date.now();
+      emitCloudHealth();
+      return CLOUD_HEALTH;
+    }
     const cfg = readCloudConn();
     if (cfg.mode !== "cloud" || !String(cfg.url || "").trim() || !String(cfg.token || "").trim()) {
       CLOUD_HEALTH.status = "local";
@@ -17807,7 +17959,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.61.2" : "";
+  var CLIENT_VERSION = true ? "0.61.3" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18088,7 +18240,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-09T22:34:25+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-09T22:53:01+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);
@@ -18369,7 +18521,7 @@ ${COMPONENTS_CSS}
         } catch {
         }
         try {
-          const st = logScope === "cloud" ? null : await fetch(API + "/logs/settings").then((x) => x.json()).catch(() => null);
+          const st = logScope === "cloud" ? null : await apiFetch(API + "/logs/settings").then((x) => x.json()).catch(() => null);
           if (st && st.ok && Number(st.retentionDays) > 0) setLogKeep(Number(st.retentionDays));
         } catch {
         }
@@ -18397,7 +18549,7 @@ ${COMPONENTS_CSS}
       const n = Math.min(Math.max(Number(days) || 30, 1), 3650);
       setLogKeep(n);
       try {
-        const r = await fetch(API + "/logs/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retentionDays: n }) });
+        const r = await apiFetch(API + "/logs/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retentionDays: n }) });
         const d = await r.json().catch(() => ({}));
         if (d && d.ok) {
           try {
@@ -18411,7 +18563,7 @@ ${COMPONENTS_CSS}
     }, "saveLogKeep");
     const cleanupLogs = /* @__PURE__ */ __name(async () => {
       try {
-        const r = await fetch(API + "/logs/cleanup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days: 30 }) });
+        const r = await apiFetch(API + "/logs/cleanup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days: 30 }) });
         const d = await r.json().catch(() => ({}));
         try {
           notify(d && d.ok ? t("logsCleaned").replace("{n}", String(d.removed)) : d && d.error || t("logsCleanFail"), !!(d && d.ok));
@@ -20362,7 +20514,7 @@ ${t("quoteHint")}`,
     const [busy, setBusy] = (0, import_react4.useState)("");
     const [msg, setMsg] = (0, import_react4.useState)(null);
     const load = (0, import_react4.useCallback)(async () => {
-      const d = await fetch(API + "/overview").then((r) => r.json()).catch(() => null);
+      const d = await apiFetch(API + "/overview").then((r) => r.json()).catch(() => null);
       if (d && d.ok) {
         setOv(d);
         const base = String(d.dbPath || "").split(/[\\/]/).pop() || "";
@@ -20377,7 +20529,7 @@ ${t("quoteHint")}`,
       const name = dbName.trim();
       if (!name) return setMsg({ kind: "bad", text: t("dynNeedName") });
       setBusy("db");
-      const d = await fetch(API + "/db/rename", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) }).then((r) => r.json()).catch(() => null);
+      const d = await apiFetch(API + "/db/rename", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) }).then((r) => r.json()).catch(() => null);
       setBusy("");
       setMsg(d && d.ok ? { kind: "ok", text: t("dynRenamed") + "\uFF1A" + d.from + " \u2192 " + d.to + (d.moved ? "\uFF08" + Math.round((d.bytes || 0) / 1024) + " KB\uFF09" : "") } : { kind: "bad", text: d && d.error || t("dynFail") });
       if (d && d.ok && d.to) {
@@ -20392,7 +20544,7 @@ ${t("quoteHint")}`,
       const n = Number(port);
       if (!Number.isInteger(n) || n < 1 || n > 65535) return setMsg({ kind: "bad", text: t("dynBadPort") });
       setBusy("port");
-      const d = await fetch(API + "/web/port", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ port: n }) }).then((r) => r.json()).catch(() => null);
+      const d = await apiFetch(API + "/web/port", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ port: n }) }).then((r) => r.json()).catch(() => null);
       setBusy("");
       if (!d || !d.ok) return setMsg({ kind: "bad", text: d && d.error || t("dynFail") });
       setMsg({ kind: "ok", text: t("dynPortSwitched") + " \u2192 " + (d.url || "http://127.0.0.1:" + d.port) + "\uFF08" + t("dynReopen") + "\uFF09" });
@@ -20454,7 +20606,7 @@ ${t("quoteHint")}`,
     const [more, setMore] = (0, import_react4.useState)(false);
     const [showTech, setShowTech] = (0, import_react4.useState)(false);
     const j = /* @__PURE__ */ __name(async (path, init) => {
-      const r = await fetch(API + path, { ...init, headers: { "content-type": "application/json", ...init && init.headers } });
+      const r = await apiFetch(API + path, { ...init, headers: { "content-type": "application/json", ...init && init.headers } });
       return await r.json().catch(() => null);
     }, "j");
     const load = (0, import_react4.useCallback)(async () => {
@@ -20739,7 +20891,7 @@ ${t("quoteHint")}`,
     const [codeOpen, setCodeOpen] = (0, import_react4.useState)(false);
     const [peerStats, setPeerStats] = (0, import_react4.useState)({});
     const j = /* @__PURE__ */ __name(async (path, init) => {
-      const r = await fetch(API + path, { ...init, headers: { "content-type": "application/json", ...init && init.headers } });
+      const r = await apiFetch(API + path, { ...init, headers: { "content-type": "application/json", ...init && init.headers } });
       return await r.json().catch(() => null);
     }, "j");
     const load = (0, import_react4.useCallback)(async () => {
@@ -21013,7 +21165,7 @@ ${t("quoteHint")}`,
     const initedRef = (0, import_react4.useRef)(false);
     const getJson = (0, import_react4.useCallback)(async (path) => {
       try {
-        const r = await fetch(API + path);
+        const r = await apiFetch(API + path);
         if (!r) return null;
         if (r.status === 404) return { __missing: true };
         return await r.json();
@@ -21068,7 +21220,7 @@ ${t("quoteHint")}`,
       setBusy(path);
       setNote(null);
       try {
-        const r = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then((x) => x.json()).catch(() => null);
+        const r = await apiFetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then((x) => x.json()).catch(() => null);
         const fresh = await load();
         return { r, fresh };
       } catch (e) {
@@ -21922,7 +22074,7 @@ ${t("quoteHint")}`,
       setJunkBusy(true);
       setJunkErr("");
       try {
-        const r = await fetch(API + "/cards?status=archived&limit=200");
+        const r = await apiFetch(API + "/cards?status=archived&limit=200");
         const d = await r.json().catch(() => ({}));
         if (!r.ok || !d.ok) {
           setJunkErr(d && d.error || "HTTP " + r.status);
@@ -21944,7 +22096,7 @@ ${t("quoteHint")}`,
       setJunkErr("");
       setJunkLast(null);
       try {
-        const r = await fetch(API + "/junk/scan?limit=500");
+        const r = await apiFetch(API + "/junk/scan?limit=500");
         const d = await r.json().catch(() => ({}));
         if (!r.ok || !d.ok) {
           setJunkErr(d && d.error || "HTTP " + r.status);
@@ -21981,7 +22133,7 @@ ${t("quoteHint")}`,
       let alive = true;
       (async () => {
         try {
-          const d = await fetch(API + "/junk/auto").then((x) => x.json()).catch(() => null);
+          const d = await apiFetch(API + "/junk/auto").then((x) => x.json()).catch(() => null);
           if (!alive || !d || !d.ok) return;
           if (d.config) setAutoCfg(d.config);
           setAutoState({ lastRunAt: d.lastRunAt || 0, lastReport: d.lastReport || null });
@@ -21994,7 +22146,7 @@ ${t("quoteHint")}`,
     }, []);
     const reloadAutoState = /* @__PURE__ */ __name(async () => {
       try {
-        const d = await fetch(API + "/junk/auto").then((x) => x.json()).catch(() => null);
+        const d = await apiFetch(API + "/junk/auto").then((x) => x.json()).catch(() => null);
         if (d && d.ok) {
           if (d.config) setAutoCfg(d.config);
           setAutoState({ lastRunAt: d.lastRunAt || 0, lastReport: d.lastReport || null });
@@ -22267,7 +22419,7 @@ ${t("quoteHint")}`,
           junkAutoIntervalHours: Number(aCfg.intervalHours) || 24,
           junkAutoMaxPerRun: Number(aCfg.maxPerRun) || 200
         };
-        const r = await fetch(API + "/junk/auto", {
+        const r = await apiFetch(API + "/junk/auto", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ save: payload })
@@ -22291,7 +22443,7 @@ ${t("quoteHint")}`,
       setJunkErr("");
       setAutoDry(null);
       try {
-        const r = await fetch(API + "/junk/auto", {
+        const r = await apiFetch(API + "/junk/auto", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ dryRun: true })
@@ -22300,7 +22452,7 @@ ${t("quoteHint")}`,
         if (!r.ok || !d.ok) setJunkErr(d && d.error || "HTTP " + r.status);
         else {
           setAutoDry(d);
-          const s = await (await fetch(API + "/junk/auto")).json().catch(() => null);
+          const s = await (await apiFetch(API + "/junk/auto")).json().catch(() => null);
           if (s && s.ok) setAutoState({ lastRunAt: s.lastRunAt, lastReport: s.lastReport });
         }
       } catch (e) {
@@ -22314,7 +22466,7 @@ ${t("quoteHint")}`,
       setJunkErr("");
       setJunkLast(null);
       try {
-        const r = await fetch(API + "/junk/scan?limit=200");
+        const r = await apiFetch(API + "/junk/scan?limit=200");
         const d = await r.json().catch(() => ({}));
         if (!r.ok || !d.ok) {
           setJunkErr(d && d.error || "HTTP " + r.status);
@@ -22358,7 +22510,7 @@ ${t("quoteHint")}`,
           const payload = { action: st.action, dryRun: false };
           if (st.filter) payload.filter = st.filter;
           else payload.paths = st.paths;
-          const r = await fetch(API + "/cards/bulk", {
+          const r = await apiFetch(API + "/cards/bulk", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
@@ -22759,7 +22911,7 @@ ${t("quoteHint")}`,
     const checkVersion = (0, import_react4.useCallback)(async (force, silent = false) => {
       if (!silent) setBusy("version");
       try {
-        const d = await fetch(API + "/version-check" + (force ? "?force=1" : "")).then((r) => r.json());
+        const d = await apiFetch(API + "/version-check" + (force ? "?force=1" : "")).then((r) => r.json());
         if (d && d.ok) {
           setVc(d);
           if (force) notify(d.updateAvailable ? t("vcLatest") + " v" + d.latest : t("vcUpToDate"));
@@ -22995,7 +23147,7 @@ ${t("quoteHint")}`,
       setResetJob(null);
       setResetInfo(null);
       try {
-        const d = await fetch(API + "/factory-reset", {
+        const d = await apiFetch(API + "/factory-reset", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ dryRun: true })
@@ -23012,7 +23164,7 @@ ${t("quoteHint")}`,
       try {
         await new Promise((r) => setTimeout(r, 220));
         setResetJob({ phase: "clear", pct: 55 });
-        const d = await fetch(API + "/factory-reset", {
+        const d = await apiFetch(API + "/factory-reset", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ confirm: t("resetConfirmWord"), expected: t("resetConfirmWord") })
@@ -23579,7 +23731,7 @@ ${t("quoteHint")}`,
     }, "transferLocalVaults");
     const loadCloudDomains = /* @__PURE__ */ __name(async () => {
       try {
-        const r = await fetch(API + "/cloud/conn", { headers: { Accept: "application/json" } });
+        const r = await apiFetch(API + "/cloud/conn", { headers: { Accept: "application/json" } });
         const d = await r.json().catch(() => ({}));
         if (d && d.ok && d.domains && d.domains.memUrl) setCloudDomains(d.domains);
       } catch {
@@ -23623,7 +23775,7 @@ ${t("quoteHint")}`,
       importCancelRef.current = false;
       setImportJob({ importing: true, dir: "up", done: 0, total: 0, imported: 0, duplicate: 0, err: "" });
       try {
-        const exp = await fetch(API + "/export");
+        const exp = await apiFetch(API + "/export");
         if (!exp.ok) throw new Error("\u672C\u5730\u5BFC\u51FA\u5931\u8D25 HTTP " + exp.status);
         const data = await exp.json();
         const cards = Array.isArray(data.cards) ? data.cards : [];
@@ -23759,7 +23911,7 @@ ${t("quoteHint")}`,
       if (busy) return;
       setBusy("restart");
       try {
-        const raw = await fetch(API + "/restart-self", { method: "POST" });
+        const raw = await apiFetch(API + "/restart-self", { method: "POST" });
         if (raw.status === 404 || raw.status === 405) {
           notify(tf("vcRestartNoRoute", { cmd: vc && vc.restartCommand || "dsh-memory restart --port 7999" }), false);
           return;
@@ -24063,7 +24215,7 @@ ${t("quoteHint")}`,
     }, "applyPlan");
     const refreshSetup = /* @__PURE__ */ __name(async () => {
       try {
-        const s = await fetch(API + "/setup-status", { cache: "no-store" }).then((r) => r.json());
+        const s = await apiFetch(API + "/setup-status", { cache: "no-store" }).then((r) => r.json());
         if (s && s.ok) setSetupStatus(s);
       } catch {
       }
@@ -24348,7 +24500,7 @@ ${t("quoteHint")}`,
                 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "mc-cfg-tools", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "mc-btn", disabled: !!busy, onClick: async () => {
                   setBusy("skills");
                   try {
-                    const r = await fetch(API + "/skills/sync", { method: "POST" }).then((x) => x.json()).catch(() => null);
+                    const r = await apiFetch(API + "/skills/sync", { method: "POST" }).then((x) => x.json()).catch(() => null);
                     if (r && r.ok) {
                       if (Array.isArray(r.updates) && r.updates.length) {
                         try {
@@ -24587,7 +24739,7 @@ ${t("quoteHint")}`,
                   /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "mc-btn", disabled: !!busy, onClick: async () => {
                     setBusy("digest");
                     try {
-                      const r = await fetch(API + "/news/digest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }).then((x) => x.json()).catch(() => null);
+                      const r = await apiFetch(API + "/news/digest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }).then((x) => x.json()).catch(() => null);
                       if (r && r.ok) {
                         setDigestPreview(r.text || "");
                         notify(r.digest && r.digest.items && r.digest.items.length ? t("newsDigestDone") : t("newsDigestEmpty"), true);
@@ -24713,7 +24865,7 @@ ${t("quoteHint")}`,
                 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "mc-cfg-tools", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "mc-btn", disabled: !!busy, onClick: async () => {
                   setBusy("llmtest");
                   try {
-                    const r = await fetch(API + "/llm-test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: form.captureProvider || "", model: form.captureModel || "", firstOnly: form.captureFirstOnly === true }) }).then((x) => x.json());
+                    const r = await apiFetch(API + "/llm-test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: form.captureProvider || "", model: form.captureModel || "", firstOnly: form.captureFirstOnly === true }) }).then((x) => x.json());
                     if (r && r.ok) notify(t("llmTestOk") + "\uFF1A" + r.route.provider + (r.route.model ? "/" + r.route.model : "") + " \xB7 " + r.ms + "ms \xB7 " + t("llmCandidates") + " " + r.candidates);
                     else notify(t("llmTestFail") + "\uFF1A" + (r && (r.failure ? r.failure.code + " " + r.failure.message : r.error) || "?"), false);
                   } catch (e) {
@@ -25960,7 +26112,7 @@ ${t("quoteHint")}`,
           const ep = status === "approved" ? "audit/approve" : status === "rejected" ? "audit/reject" : "delete";
           try {
             const body = status === "approved" && opts.kind ? { path: p, kind: opts.kind } : null;
-            const r = await fetch(API + "/" + ep + (body ? "" : "?path=" + encodeURIComponent(p) + (status === "delete" ? "&permanent=0" : "")), body ? {
+            const r = await apiFetch(API + "/" + ep + (body ? "" : "?path=" + encodeURIComponent(p) + (status === "delete" ? "&permanent=0" : "")), body ? {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(body)
@@ -26020,7 +26172,7 @@ ${t("quoteHint")}`,
       if (!window.confirm(t("reclassify") + "\uFF1F\u53EA\u5904\u7406\u81EA\u52A8\u6C89\u6DC0\u7684\u5F85\u5BA1\u539F\u6587\u5361\uFF0C\u4E0D\u6539\u4EBA\u5DE5\u5361\u3002")) return;
       setBusy("reclassify");
       try {
-        const r = await fetch(API + "/reclassify").then((x) => x.json());
+        const r = await apiFetch(API + "/reclassify").then((x) => x.json());
         if (r && r.ok) notify(t("reclassify") + "\uFF1A" + r.changed + " / " + r.scanned);
         else notify(t("toastFailed") + ": " + (r && r.error || "HTTP"), false);
         await load();
@@ -26040,7 +26192,7 @@ ${t("quoteHint")}`,
       if (!window.confirm(t("redistillConfirm"))) return;
       setBusy("redistill");
       try {
-        const r = await fetch(API + "/audit/redistill", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) }).then((x) => x.json());
+        const r = await apiFetch(API + "/audit/redistill", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) }).then((x) => x.json());
         if (r && r.ok) {
           notify(t("redistillOk") + (r.title ? "\uFF1A" + r.title : ""));
           setBodies((b) => {
@@ -26599,7 +26751,7 @@ ${t("quoteHint")}`,
       try {
         const qs = new URLSearchParams({ period: mode === "month" ? "month" : "today", lang: "all" });
         qs.set("follows", "1");
-        const r = await fetch(API + "/news/feed?" + qs.toString()).then((x) => x.json());
+        const r = await apiFetch(API + "/news/feed?" + qs.toString()).then((x) => x.json());
         if (!r || !r.ok) throw new Error(r && r.error || t("newsFeedError"));
         setItems(r.items || []);
         if (Array.isArray(r.follows)) setFollows(r.follows);
@@ -26619,7 +26771,7 @@ ${t("quoteHint")}`,
     }, [version2, load]);
     const loadFollows = (0, import_react4.useCallback)(async () => {
       try {
-        const r = await fetch(API + "/news/follows").then((x) => x.json());
+        const r = await apiFetch(API + "/news/follows").then((x) => x.json());
         if (r && r.ok) {
           setFollows(r.follows || []);
           setDomainEnum(r.domains || []);
@@ -26633,7 +26785,7 @@ ${t("quoteHint")}`,
     const refresh = /* @__PURE__ */ __name(async () => {
       setLoading(true);
       try {
-        const r = await fetch(API + "/news/feed/refresh", { method: "POST" }).then((x) => x.json());
+        const r = await apiFetch(API + "/news/feed/refresh", { method: "POST" }).then((x) => x.json());
         if (!r || !r.ok) throw new Error(r && r.error || t("newsFeedError"));
         await load();
         notify(t("newsUpdatedAt") + " " + (/* @__PURE__ */ new Date()).toLocaleTimeString());
@@ -26721,7 +26873,7 @@ ${t("quoteHint")}`,
       }
       setFollowBusy(true);
       try {
-        const r = await fetch(API + "/news/follows/preview", {
+        const r = await apiFetch(API + "/news/follows/preview", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text })
@@ -26746,7 +26898,7 @@ ${t("quoteHint")}`,
       if (!followDraft) return;
       setFollowBusy(true);
       try {
-        const r = await fetch(API + "/news/follows", {
+        const r = await apiFetch(API + "/news/follows", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ query: followDraft.query, domains: followDraft.domains, label: followDraft.label, sourceIds: followDraft.sourceIds || [] })
@@ -26765,7 +26917,7 @@ ${t("quoteHint")}`,
     }, "confirmFollow");
     const dropFollow = /* @__PURE__ */ __name(async (id) => {
       try {
-        const r = await fetch(API + "/news/follows?id=" + encodeURIComponent(id), { method: "DELETE" }).then((x) => x.json());
+        const r = await apiFetch(API + "/news/follows?id=" + encodeURIComponent(id), { method: "DELETE" }).then((x) => x.json());
         if (!r || !r.ok) throw new Error(r && r.error || t("newsFollowFail"));
         if (followFilter === id) setFollowFilter("");
         notify(t("newsFollowRemoved"));
@@ -27047,7 +27199,7 @@ ${t("quoteHint")}`,
       if (category) qs.set("category", category);
       if (unreadOnly) qs.set("unread", "1");
       try {
-        const r = await fetch(API + "/news?" + qs.toString()).then((x) => x.json());
+        const r = await apiFetch(API + "/news?" + qs.toString()).then((x) => x.json());
         if (!r || !r.ok) throw new Error(r && r.error || "load failed");
         setItems(r.items || []);
         setCategories(r.categories || []);
@@ -27063,7 +27215,7 @@ ${t("quoteHint")}`,
     const openNews = /* @__PURE__ */ __name(async (item) => {
       setSelectedId(item.id);
       try {
-        const r = await fetch(API + "/news/item?id=" + encodeURIComponent(item.id)).then((x) => x.json());
+        const r = await apiFetch(API + "/news/item?id=" + encodeURIComponent(item.id)).then((x) => x.json());
         if (!r || !r.ok) throw new Error(r && r.error || "load failed");
         setDetail(r.item);
         if (!r.item.read) await setRead(item.id, true);
@@ -27073,7 +27225,7 @@ ${t("quoteHint")}`,
     }, "openNews");
     const setRead = /* @__PURE__ */ __name(async (id, read) => {
       try {
-        const r = await fetch(API + "/news/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, read }) }).then((x) => x.json());
+        const r = await apiFetch(API + "/news/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, read }) }).then((x) => x.json());
         if (!r || !r.ok) throw new Error(r && r.error || "read failed");
         setDetail((d) => d && d.id === id ? { ...d, read: !!read } : d);
         await load();
@@ -27087,7 +27239,7 @@ ${t("quoteHint")}`,
         let src = item;
         if (!src.body) {
           try {
-            const r = await fetch(API + "/news/item?id=" + encodeURIComponent(src.id)).then((x) => x.json());
+            const r = await apiFetch(API + "/news/item?id=" + encodeURIComponent(src.id)).then((x) => x.json());
             if (r && r.ok) src = r.item;
           } catch {
           }
@@ -27128,7 +27280,7 @@ ${t("quoteHint")}`,
           body: editor.body,
           created: editor.created
         };
-        const r = await fetch(API + "/news/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).then((x) => x.json());
+        const r = await apiFetch(API + "/news/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).then((x) => x.json());
         if (!r || !r.ok) throw new Error(r && r.error || "save failed");
         setEditor(null);
         setSelectedId(r.item.id);
@@ -27145,7 +27297,7 @@ ${t("quoteHint")}`,
       if (!window.confirm(t("newsDeleteConfirm"))) return;
       setBusy("delete");
       try {
-        const r = await fetch(API + "/news/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.id }) }).then((x) => x.json());
+        const r = await apiFetch(API + "/news/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.id }) }).then((x) => x.json());
         if (!r || !r.ok) throw new Error(r && r.error || "delete failed");
         if (selectedId === item.id) {
           setSelectedId("");
@@ -27326,7 +27478,7 @@ ${t("quoteHint")}`,
       setBusy(act + p);
       try {
         const url = act === "restore" ? "/recycle/restore" : "/recycle/purge";
-        const r = await fetch(API + url + "?path=" + encodeURIComponent(p));
+        const r = await apiFetch(API + url + "?path=" + encodeURIComponent(p));
         const d = await r.json().catch(() => null);
         await load();
         if (onReload) onReload();
@@ -27354,7 +27506,7 @@ ${t("quoteHint")}`,
             if (!window.confirm(t("recyclePurgeAllConfirm").split("{n}").join(String(items.length)))) return;
             setBusy("purgeAll");
             try {
-              const r = await fetch(API + "/recycle/purge-all", { method: "POST" });
+              const r = await apiFetch(API + "/recycle/purge-all", { method: "POST" });
               const d = await r.json().catch(() => null);
               await load();
               if (onReload) onReload();
@@ -27600,7 +27752,7 @@ ${t("quoteHint")}`,
     }, "fmtWhen");
     const load = (0, import_react4.useCallback)(async () => {
       try {
-        const r = await fetch(API + "/backup/status").then((x) => x.json());
+        const r = await apiFetch(API + "/backup/status").then((x) => x.json());
         if (!r || !r.ok) {
           const msg = String(r && r.error || "");
           setErr(/未知接口|404|not found/i.test(msg) ? t("backupNeedRestart") : msg || t("backupLoadFail"));
@@ -27621,7 +27773,7 @@ ${t("quoteHint")}`,
     const saveConfig = /* @__PURE__ */ __name(async (patch) => {
       setBusy("config");
       try {
-        const r = await fetch(API + "/backup/config", {
+        const r = await apiFetch(API + "/backup/config", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(patch || {})
@@ -27651,7 +27803,7 @@ ${t("quoteHint")}`,
     const backupNow = /* @__PURE__ */ __name(async () => {
       setBusy("backup");
       try {
-        const r = await fetch(API + "/backup", {
+        const r = await apiFetch(API + "/backup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: "{}"
@@ -27704,7 +27856,7 @@ ${t("quoteHint")}`,
         const chunk = 32768;
         for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
         const data = btoa(bin);
-        const r = await fetch(API + "/backup/import", {
+        const r = await apiFetch(API + "/backup/import", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ data, name: file.name })
@@ -27713,7 +27865,7 @@ ${t("quoteHint")}`,
           notify(t("backupImportDone").replace("{cards}", String(r.imported && r.imported.cards || 0)));
           const reloadWhenUp = /* @__PURE__ */ __name(async (left) => {
             try {
-              const h = await fetch(API + "/health", { cache: "no-store" });
+              const h = await apiFetch(API + "/health", { cache: "no-store" });
               if (h.ok) {
                 location.reload();
                 return;
@@ -27823,7 +27975,7 @@ ${t("quoteHint")}`,
       const q = String(title || "");
       const open = /* @__PURE__ */ __name(async (p, st) => {
         try {
-          const d = await fetch(API + "/card?path=" + encodeURIComponent(p) + (st ? "&status=" + encodeURIComponent(st) : "")).then((r) => r.json());
+          const d = await apiFetch(API + "/card?path=" + encodeURIComponent(p) + (st ? "&status=" + encodeURIComponent(st) : "")).then((r) => r.json());
           if (d && d.ok) {
             setLogPreview({ path: d.path, title: title || d.title || "", text: d.text || "", kind: d.kind || "" });
             return true;
@@ -27835,7 +27987,7 @@ ${t("quoteHint")}`,
       if (path && await open(path)) return;
       if (q) {
         try {
-          const rr = await fetch(API + "/cards?status=all&q=" + encodeURIComponent(q) + "&limit=20").then((r) => r.json());
+          const rr = await apiFetch(API + "/cards?status=all&q=" + encodeURIComponent(q) + "&limit=20").then((r) => r.json());
           const hit = (rr.cards || []).find((c) => c.path === path || c.title === q);
           if (hit && await open(hit.path, hit.status)) return;
         } catch {
@@ -27853,7 +28005,7 @@ ${t("quoteHint")}`,
     const runAlign = (0, import_react4.useCallback)(async () => {
       setBusy("align");
       try {
-        const r = await fetch(API + "/align").then((x) => x.json());
+        const r = await apiFetch(API + "/align").then((x) => x.json());
         if (r && r.findings) setAlign(r);
         else notify(t("alignFail"), false);
       } catch {
@@ -27866,7 +28018,7 @@ ${t("quoteHint")}`,
       if (!window.confirm(t("alignFixConfirm"))) return;
       setBusy("alignfix");
       try {
-        const r = await fetch(API + "/setup-run", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((x) => x.json());
+        const r = await apiFetch(API + "/setup-run", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((x) => x.json());
         if (r && r.ok) {
           notify(t("alignFixed"));
           await runAlign();
@@ -28024,7 +28176,7 @@ ${t("quoteHint")}`,
     const scanGoals = (0, import_react4.useCallback)(async () => {
       setBusy("goals");
       try {
-        const r = await fetch(API + "/refine-goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit: 30 }) }).then((x) => x.json());
+        const r = await apiFetch(API + "/refine-goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit: 30 }) }).then((x) => x.json());
         if (r && r.ok) setGoals(r);
         else notify(r && r.error || t("goalFail"), false);
       } catch {
@@ -28036,7 +28188,7 @@ ${t("quoteHint")}`,
     const keepCluster = /* @__PURE__ */ __name(async (c) => {
       setBusy("goalskeep");
       try {
-        const r = await fetch(API + "/refine-goals-keep", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paths: c.members.map((m) => m.path) }) }).then((x) => x.json());
+        const r = await apiFetch(API + "/refine-goals-keep", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paths: c.members.map((m) => m.path) }) }).then((x) => x.json());
         if (r && r.ok) {
           notify(t("goalDone"));
           setGoals((prev) => prev ? { ...prev, clusters: (prev.clusters || []).filter((z) => z.goal !== c.goal) } : prev);
@@ -28053,7 +28205,7 @@ ${t("quoteHint")}`,
       if (!window.confirm(t("mergeConfirm"))) return;
       setBusy("goalsmerge");
       try {
-        const r = await fetch(API + "/merge?paths=" + encodeURIComponent(c.members.map((m) => m.path).join(","))).then((x) => x.json());
+        const r = await apiFetch(API + "/merge?paths=" + encodeURIComponent(c.members.map((m) => m.path).join(","))).then((x) => x.json());
         if (r && r.ok) {
           notify(t("goalMerged"));
           setGoals((prev) => prev ? { ...prev, clusters: (prev.clusters || []).filter((z) => z.goal !== c.goal) } : prev);
@@ -28696,7 +28848,7 @@ ${t("quoteHint")}`,
     }, "notify");
     (0, import_react4.useEffect)(() => {
       let alive = true;
-      fetch(API + "/diagnostics").then((r) => r.json()).then((d) => {
+      apiFetch(API + "/diagnostics").then((r) => r.json()).then((d) => {
         if (!alive) return;
         if (d && d.ok) {
           setDiag(String(d.diagnostics || ""));
