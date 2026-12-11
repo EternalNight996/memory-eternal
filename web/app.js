@@ -11118,6 +11118,21 @@
       return "";
     }
   }, "getViewSpaceCookie");
+  var appendSpaceParam = /* @__PURE__ */ __name((input) => {
+    try {
+      const sp = String(getViewSpaceCookie() || "").trim();
+      if (!sp || sp === "public" || sp === "all" || sp === "all-public" || sp === "memory-eternal") return input;
+      const raw = String(input || "");
+      const [pathPart, hashPart] = raw.split("#");
+      const [base, queryPart] = pathPart.split("?");
+      const qs = new URLSearchParams(queryPart || "");
+      if (qs.has("space")) return input;
+      qs.set("space", sp);
+      return base + "?" + qs.toString() + (hashPart ? "#" + hashPart : "");
+    } catch {
+      return input;
+    }
+  }, "appendSpaceParam");
   var setViewSpaceCookie = /* @__PURE__ */ __name((name) => {
     try {
       const v = String(name || "").trim();
@@ -11986,7 +12001,7 @@
             const headers = { ...init && init.headers || {} };
             if (cloudToken && !headers.Authorization && !headers.authorization) headers.Authorization = "Bearer " + cloudToken;
             if (!headers["X-Device-Id"] && !headers["x-device-id"]) headers["X-Device-Id"] = DEVICE_ID;
-            const target = API_TARGET_URL + input;
+            const target = API_TARGET_URL + appendSpaceParam(input);
             return _fetch(target, { ...init || {}, headers }).then(async (r) => {
               if (cloudFailureStatus(r.status)) {
                 cloudFailCount += 1;
@@ -17959,7 +17974,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.61.3" : "";
+  var CLIENT_VERSION = true ? "0.61.4" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18240,7 +18255,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-10T04:43:35+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-11T00:40:15+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);

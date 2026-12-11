@@ -77,6 +77,25 @@ const getViewSpaceCookie = () => {
     return m ? decodeURIComponent(m[1]) : ''
   } catch { return '' }
 }
+/**
+ * 云端模式的「空间路由」参数。
+ *
+ * 只对具体空间追加；主空间（memory-eternal）与联邦视图（public / all / all-public）
+ * 不加 —— 那几种由服务端按语义处理，加了反而会把聚合收窄成单个空间。
+ */
+const appendSpaceParam = (input) => {
+  try {
+    const sp = String(getViewSpaceCookie() || '').trim()
+    if (!sp || sp === 'public' || sp === 'all' || sp === 'all-public' || sp === 'memory-eternal') return input
+    const raw = String(input || '')
+    const [pathPart, hashPart] = raw.split('#')
+    const [base, queryPart] = pathPart.split('?')
+    const qs = new URLSearchParams(queryPart || '')
+    if (qs.has('space')) return input
+    qs.set('space', sp)
+    return base + '?' + qs.toString() + (hashPart ? '#' + hashPart : '')
+  } catch { return input }
+}
 const setViewSpaceCookie = (name) => {
   try {
     const v = String(name || '').trim()
@@ -1149,7 +1168,7 @@ try {
           // 多设备：带上本机的 device id。云端据此读写 `.active.<deviceId>` 而不是全局 `.active`，
           // 否则两台设备切不同库会互相覆盖（服务端 351c9ef 已支持，缺的就是这一个头）。
           if (!headers['X-Device-Id'] && !headers['x-device-id']) headers['X-Device-Id'] = DEVICE_ID
-          const target = API_TARGET_URL + input
+          const target = API_TARGET_URL + appendSpaceParam(input)
           return _fetch(target, { ...(init || {}), headers }).then(async (r) => {
             if (cloudFailureStatus(r.status)) {
               cloudFailCount += 1
