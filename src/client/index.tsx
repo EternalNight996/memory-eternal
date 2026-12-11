@@ -8941,7 +8941,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
               <option value="public">{t('spacePublicAll')}</option>
               {spaceList.map((s) => (
                 <option key={s.space} value={s.space}>
-                  {s.space + (s.system ? t('spacePrimaryTag') : '') + (s.cloud   ? ' · ' + (s.cloud === 'active'     ? t('cloudSpaceActiveShort')     : t('cloudSpaceInactiveShort').replace('{n}', String(s.expiresInDays == null ? 30 : s.expiresInDays)))   : ' · ' + s.pub + t('spacePublicShort') + '/' + s.priv + t('spacePrivateShort')) + (s.cards ? '' : ' · ' + t('spaceEmptyShort'))}
+                  {s.space + (s.system ? t('spacePrimaryTag') : '') + (s.cloud   ? (s.cloud === 'primary'     ? ''     : s.cloud === 'active'       ? ' · ' + t('cloudSpaceActiveShort')       : ' · ' + t('cloudSpaceInactiveShort').replace('{n}', String(s.expiresInDays == null ? 30 : s.expiresInDays)))   : ' · ' + s.pub + t('spacePublicShort') + '/' + s.priv + t('spacePrivateShort')) + (s.cards ? '' : ' · ' + t('spaceEmptyShort'))}
                 </option>
               ))}
             </select>
