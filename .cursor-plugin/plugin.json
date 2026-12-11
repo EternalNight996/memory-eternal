@@ -1,14 +1,14 @@
 {
   "name": "memory-eternal",
-  "version": "0.61.5",
+  "version": "0.61.6",
   "description": "记忆核心（Memory Eternal）：对话结束后自动沉淀知识卡到本地记忆库（~/.dsh/memory-vault），支持检索 / 召回 / 审核中心。",
   "author": {
     "name": "EternalNight996",
     "url": "https://github.com/EternalNight996"
   },
   "license": "MIT",
-  "homepage": "https://github.com/EternalNight996/dsh-memory-eternal",
-  "repository": "https://github.com/EternalNight996/dsh-memory-eternal",
+  "homepage": "https://github.com/EternalNight996/memory-eternal",
+  "repository": "https://github.com/EternalNight996/memory-eternal",
   "mcpServers": "./.mcp.json",
   "hooks": "./hooks/hooks.cursor.json"
 }
