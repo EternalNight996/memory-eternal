@@ -13306,6 +13306,11 @@
     spacePublic: "\u516C\u5171",
     spacePublicAll: "\u516C\u5171\uFF08\u5168\u90E8\uFF09",
     spacePrimaryTag: "\uFF08\u4E3B\u5E93\uFF09",
+    cloudSpaceActiveShort: "\u4F7F\u7528\u4E2D",
+    cloudSpaceInactiveShort: "\u5DF2\u6CE8\u9500 \xB7 \u4FDD\u7559 {n} \u5929",
+    spacePublicShort: "\u516C",
+    spacePrivateShort: "\u79C1",
+    spaceEmptyShort: "\u7A7A",
     spaceAllReadonly: "\u53EA\u8BFB\u805A\u5408",
     spaceHint: "\u53EA\u5F71\u54CD\u672C\u9762\u677F\u770B\u54EA\u4E2A\u7A7A\u95F4\uFF1A\u5168\u90E8 = \u53EA\u8BFB\u805A\u5408\uFF08\u4E0D\u80FD\u5BA1\u6279/\u7F16\u8F91\uFF09\u3002\u5BBF\u4E3B\u7684\u5199\u5165\u7A7A\u95F4\u7531\u5B83\u7684\u5BC6\u94A5\u51B3\u5B9A\uFF1B\u9762\u677F\u81EA\u5DF1\u7684\u5199\u5165\u8DDF\u968F\u6240\u9009\u7A7A\u95F4\u3002",
     spaceAuditHint: "\u300C\u5168\u90E8\u300D\u89C6\u56FE\u4E0D\u80FD\u5BA1\u6279\uFF1A\u5148\u5728\u5DE6\u4E0A\u89D2\u5207\u5230\u516C\u5171\u6216\u67D0\u4E2A\u5BBF\u4E3B\u7A7A\u95F4\u3002",
@@ -14922,6 +14927,11 @@
     spacePublic: "Public",
     spacePublicAll: "Public (all)",
     spacePrimaryTag: " (primary)",
+    cloudSpaceActiveShort: "active",
+    cloudSpaceInactiveShort: "inactive \xB7 {n}d left",
+    spacePublicShort: "pub",
+    spacePrivateShort: "priv",
+    spaceEmptyShort: "empty",
     spaceAllReadonly: "read-only aggregate",
     spaceHint: "Only changes which space this panel reads: All = read-only aggregate (no approve/edit). Where a host writes is decided by its key; panel writes follow the selected space.",
     spaceAuditHint: "Cannot approve in the All view: switch to Public or a host space first.",
@@ -17974,7 +17984,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.61.4" : "";
+  var CLIENT_VERSION = true ? "0.61.5" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18255,7 +18265,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-11T00:40:15+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-11T21:23:10+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);
@@ -19144,11 +19154,14 @@ ${COMPONENTS_CSS}
         if (!alive) return;
         const list = Array.isArray(d && d.spaces) ? d.spaces : [];
         setSpaceList(list.map((s) => ({
-          space: s.name,
+          // 两种形状都认：本机 {name,cards,public,private,system} / 云端 {space,state,cards,expiresInDays}
+          space: String(s.space || s.name || ""),
           cards: Number(s.cards) || 0,
           pub: Number(s.public) || 0,
           priv: Number(s.private) || 0,
-          system: s.system === true
+          system: s.system === true,
+          cloud: s.state ? String(s.state) : "",
+          expiresInDays: s.expiresInDays == null ? null : Number(s.expiresInDays)
         })));
       }).catch(() => {
         fetch(`${API}/agents`).then((r) => r.json()).then((d) => {
@@ -19502,7 +19515,7 @@ ${COMPONENTS_CSS}
                   },
                   children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "public", children: t("spacePublicAll") }),
-                    spaceList.map((s) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: s.space, children: s.space + (s.system ? t("spacePrimaryTag") : "") + " \xB7 " + s.pub + "\u516C/" + s.priv + "\u79C1" + (s.cards ? "" : " \xB7 \u7A7A") }, s.space))
+                    spaceList.map((s) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: s.space, children: s.space + (s.system ? t("spacePrimaryTag") : "") + (s.cloud ? " \xB7 " + (s.cloud === "active" ? t("cloudSpaceActiveShort") : t("cloudSpaceInactiveShort").replace("{n}", String(s.expiresInDays == null ? 30 : s.expiresInDays))) : " \xB7 " + s.pub + t("spacePublicShort") + "/" + s.priv + t("spacePrivateShort")) + (s.cards ? "" : " \xB7 " + t("spaceEmptyShort")) }, s.space))
                   ]
                 }
               ),

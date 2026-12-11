@@ -2482,6 +2482,11 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   spacePublic: '公共',
   spacePublicAll: '公共（全部）',
   spacePrimaryTag: '（主库）',
+  cloudSpaceActiveShort: '使用中',
+  cloudSpaceInactiveShort: '已注销 · 保留 {n} 天',
+  spacePublicShort: '公',
+  spacePrivateShort: '私',
+  spaceEmptyShort: '空',
   spaceAllReadonly: '只读聚合',
   spaceHint: '只影响本面板看哪个空间：全部 = 只读聚合（不能审批/编辑）。宿主的写入空间由它的密钥决定；面板自己的写入跟随所选空间。',
   spaceAuditHint: '「全部」视图不能审批：先在左上角切到公共或某个宿主空间。',
@@ -4100,6 +4105,11 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   spacePublic: 'Public',
   spacePublicAll: 'Public (all)',
   spacePrimaryTag: ' (primary)',
+  cloudSpaceActiveShort: 'active',
+  cloudSpaceInactiveShort: 'inactive · {n}d left',
+  spacePublicShort: 'pub',
+  spacePrivateShort: 'priv',
+  spaceEmptyShort: 'empty',
   spaceAllReadonly: 'read-only aggregate',
   spaceHint: 'Only changes which space this panel reads: All = read-only aggregate (no approve/edit). Where a host writes is decided by its key; panel writes follow the selected space.',
   spaceAuditHint: 'Cannot approve in the All view: switch to Public or a host space first.',
@@ -8528,9 +8538,13 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
         // v2：空间清单 = 主库(memory-eternal) + 各宿主；每项带 public/private 计数
         const list = Array.isArray(d && d.spaces) ? d.spaces : []
         setSpaceList(list.map((s) => ({
-          space: s.name, cards: Number(s.cards) || 0,
+          // 两种形状都认：本机 {name,cards,public,private,system} / 云端 {space,state,cards,expiresInDays}
+          space: String(s.space || s.name || ''),
+          cards: Number(s.cards) || 0,
           pub: Number(s.public) || 0, priv: Number(s.private) || 0,
           system: s.system === true,
+          cloud: s.state ? String(s.state) : '',
+          expiresInDays: s.expiresInDays == null ? null : Number(s.expiresInDays),
         })))
       })
       .catch(() => { /* 旧服务端没有 /spaces：退回 /agents */ fetch(`${API}/agents`).then((r) => r.json()).then((d) => {
@@ -8909,7 +8923,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
               <option value="public">{t('spacePublicAll')}</option>
               {spaceList.map((s) => (
                 <option key={s.space} value={s.space}>
-                  {s.space + (s.system ? t('spacePrimaryTag') : '') + ' · ' + s.pub + '公/' + s.priv + '私' + (s.cards ? '' : ' · 空')}
+                  {s.space + (s.system ? t('spacePrimaryTag') : '') + (s.cloud   ? ' · ' + (s.cloud === 'active'     ? t('cloudSpaceActiveShort')     : t('cloudSpaceInactiveShort').replace('{n}', String(s.expiresInDays == null ? 30 : s.expiresInDays)))   : ' · ' + s.pub + t('spacePublicShort') + '/' + s.priv + t('spacePrivateShort')) + (s.cards ? '' : ' · ' + t('spaceEmptyShort'))}
                 </option>
               ))}
             </select>
