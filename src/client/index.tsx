@@ -2496,6 +2496,7 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   spacePublicShort: '公',
   spacePrivateShort: '私',
   spaceEmptyShort: '空',
+  vaultIsSpace: ' · 空间',
   spaceAllReadonly: '只读聚合',
   spaceHint: '只影响本面板看哪个空间：全部 = 只读聚合（不能审批/编辑）。宿主的写入空间由它的密钥决定；面板自己的写入跟随所选空间。',
   spaceAuditHint: '「全部」视图不能审批：先在左上角切到公共或某个宿主空间。',
@@ -4128,6 +4129,7 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   spacePublicShort: 'pub',
   spacePrivateShort: 'priv',
   spaceEmptyShort: 'empty',
+  vaultIsSpace: ' · space',
   spaceAllReadonly: 'read-only aggregate',
   spaceHint: 'Only changes which space this panel reads: All = read-only aggregate (no approve/edit). Where a host writes is decided by its key; panel writes follow the selected space.',
   spaceAuditHint: 'Cannot approve in the All view: switch to Public or a host space first.',
@@ -8941,7 +8943,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
               <option value="public">{t('spacePublicAll')}</option>
               {spaceList.map((s) => (
                 <option key={s.space} value={s.space}>
-                  {s.space + (s.system ? t('spacePrimaryTag') : '') + (s.cloud   ? (s.cloud === 'primary'     ? ''     : s.cloud === 'active'       ? ' · ' + t('cloudSpaceActiveShort')       : ' · ' + t('cloudSpaceInactiveShort').replace('{n}', String(s.expiresInDays == null ? 30 : s.expiresInDays)))   : ' · ' + s.pub + t('spacePublicShort') + '/' + s.priv + t('spacePrivateShort')) + (s.cards ? '' : ' · ' + t('spaceEmptyShort'))}
+                  {s.space + (s.system ? t('spacePrimaryTag') : '') + (s.cloud   ? (s.cloud === 'primary'     ? ''     : s.cloud === 'active'       ? ' · ' + t('cloudSpaceActiveShort')       : ' · ' + t('cloudSpaceInactiveShort').replace('{n}', String(s.expiresInDays == null ? 30 : s.expiresInDays)))   : ' · ' + s.pub + t('spacePublicShort') + '/' + s.priv + t('spacePrivateShort')) + (Number(s.cards) === 0 ? ' · ' + t('spaceEmptyShort') : '')}
                 </option>
               ))}
             </select>
@@ -12185,7 +12187,9 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
           out.push({
             value: 'cloud::' + nm,
             // 格式：云端 库名（账号名）· N 张卡 —— 库名在前，一眼看出是哪个库
-            label: '☁ ' + nm + '（' + ownerShort + '）' + (cards == null ? '' : ' · ' + cards + ' ' + t('cardsUnit'))
+            label: '☁ ' + nm + '（' + ownerShort + '）'
+              + (String((cv && cv.kind) || '') === 'space' ? t('vaultIsSpace') : '')
+              + (cards == null ? '' : ' · ' + cards + ' ' + t('cardsUnit'))
               + (noSub ? '（需订阅）' : '')
               + (cloudDataActive && String(cloudVault || 'default') === nm ? ' ' + t('vaultCurrent') : ''),
             disabled: noSub,
@@ -12202,7 +12206,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
     for (const v of (vaultList || [])) {
       out.push({
         value: v.path,
-        label: (v.name || v.path) + '（' + v.cards + ' ' + t('cardsUnit') + '）' + (v.isCurrent && !cloudDataActive ? t('vaultCurrent') : ''),
+        label: '💾 ' + (v.name || v.path) + '（' + v.cards + ' ' + t('cardsUnit') + '）' + (v.kind === 'space' ? t('vaultIsSpace') : '') + (v.isCurrent && !cloudDataActive ? t('vaultCurrent') : ''),
       })
     }
     return out
