@@ -2483,6 +2483,15 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   spacePublicAll: '公共（全部）',
   spacePrimaryTag: '（主库）',
   cloudSpaceActiveShort: '使用中',
+  cloudSpaceActBtn: '激活',
+  cloudSpaceDeactBtn: '注销',
+  cloudSpaceActHint: '激活这个云端空间（个人版会顺带注销当前激活的空间）',
+  cloudSpaceDeactHint: '注销这个云端空间：数据不删，保留 30 天',
+  cloudSpaceActConfirm: '激活空间「{n}」？\n个人版会顺带注销当前激活的空间（数据保留 30 天）。',
+  cloudSpaceDeactConfirm: '注销空间「{n}」？\n数据不会被删除，保留 30 天后回收；期间可重新激活。',
+  cloudSpaceActDone: '已激活 {n}',
+  cloudSpaceDeactDone: '已注销 {n}（数据保留 30 天）',
+  cloudSpaceOpFail: '空间操作失败',
   cloudSpaceInactiveShort: '已注销 · 保留 {n} 天',
   spacePublicShort: '公',
   spacePrivateShort: '私',
@@ -4106,6 +4115,15 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   spacePublicAll: 'Public (all)',
   spacePrimaryTag: ' (primary)',
   cloudSpaceActiveShort: 'active',
+  cloudSpaceActBtn: 'Activate',
+  cloudSpaceDeactBtn: 'Deactivate',
+  cloudSpaceActHint: 'Activate this cloud space (personal plan also deactivates the current one)',
+  cloudSpaceDeactHint: 'Deactivate this cloud space: data kept for 30 days',
+  cloudSpaceActConfirm: 'Activate space 「{n}」?\nOn the personal plan the currently active space is deactivated (data kept 30 days).',
+  cloudSpaceDeactConfirm: 'Deactivate space 「{n}」?\nData is NOT deleted; kept 30 days and can be re-activated.',
+  cloudSpaceActDone: 'Activated {n}',
+  cloudSpaceDeactDone: 'Deactivated {n} (data kept 30 days)',
+  cloudSpaceOpFail: 'Space operation failed',
   cloudSpaceInactiveShort: 'inactive · {n}d left',
   spacePublicShort: 'pub',
   spacePrivateShort: 'priv',
@@ -8930,6 +8948,48 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
             {(viewSpace || 'memory-eternal') === 'public' ? (
               <span style={{ fontSize: 10.5, opacity: 0.6 }}>{t('spaceAllReadonly')}</span>
             ) : null}
+              {(() => {
+                // 云端专属：active → 可注销；inactive → 可激活。本机空间什么都不渲染。
+                const cur = (spaceList || []).find((x) => x.space === viewSpace)
+                if (!cur || !cur.cloud) return null
+                const call = async (path, body, okText) => {
+                  try {
+                    const r = await apiFetch(cloudApi(path), {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(body || {}),
+                    })
+                    const d = await r.json().catch(() => ({}))
+                    if (!r.ok || !d || d.ok === false) {
+                      setLibToast({ ok: false, msg: t('cloudSpaceOpFail') + ': ' + String((d && (d.error || d.code)) || ('HTTP ' + r.status)) })
+                      return
+                    }
+                    setLibToast({ ok: true, msg: okText + (d.deactivated ? '（已注销 ' + d.deactivated + '）' : '') })
+                    await loadAll(); bump()
+                  } catch (e) {
+                    setLibToast({ ok: false, msg: String((e && e.message) || e) })
+                  }
+                }
+                const mkBtn = (id, label, hint, color, onClick) => (
+                  <button type="button" id={id} title={hint} onClick={onClick}
+                    style={{ marginLeft: 8, fontSize: 12, padding: '3px 10px', borderRadius: 8,
+                      border: '1px solid ' + color + '55', background: 'transparent', color, cursor: 'pointer', flex: 'none' }}
+                  >{label}</button>
+                )
+                if (cur.cloud === 'active') {
+                  return mkBtn('me-space-deact', t('cloudSpaceDeactBtn'), t('cloudSpaceDeactHint'), '#ef4444', () => {
+                    if (!window.confirm(t('cloudSpaceDeactConfirm').replace('{n}', cur.space))) return
+                    void call('/spaces/deactivate', { space: cur.space }, t('cloudSpaceDeactDone').replace('{n}', cur.space))
+                  })
+                }
+                if (cur.cloud === 'inactive') {
+                  return mkBtn('me-space-act', t('cloudSpaceActBtn'), t('cloudSpaceActHint'), '#6ea8fe', () => {
+                    if (!window.confirm(t('cloudSpaceActConfirm').replace('{n}', cur.space))) return
+                    void call('/spaces/activate', { space: cur.space }, t('cloudSpaceActDone').replace('{n}', cur.space))
+                  })
+                }
+                return null
+              })()}
           </span>
           {/* 免 token 模式：顶栏红标。这不是“功能开关”，是安全边界临时失效的提醒 */}
           {anonMode ? (
