@@ -133,6 +133,14 @@ const resolveLocalTargetForCloudName = (name, localVaults, localSpaces) => {
   return ''
 }
 
+/**
+ * 当前是否"云端数据面"（与 ConfigPanel 里的 cloudDataActive 同义，但**任何组件都能用**）。
+ *
+ * 为什么单独抽一个：0.61.14 在顶栏空间下拉里直接引用 cloudDataActive，
+ * 那个变量定义在 ConfigPanel 里 → MemoryLibrary 渲染/交互时 ReferenceError。
+ */
+const inCloudMode = () => !!String(getApiTarget() || '').trim()
+
 const normalizeCloudVaultName = (name) => {
   const n = String(name || '').trim()
   if (!n || n === 'default') return 'memory-eternal'
@@ -1809,7 +1817,7 @@ export const ZH = {
   cloudAdminColRevoked: '状态',
   cloudAdminColOps: '操作',
   devicePanelTitle: '在浏览器中完成登录',
-  localVaultLabel: '记忆库位置',
+  localVaultLabel: '空间位置',
   vaultListLabel: '本机记忆库',
   createVaultBtn: '＋ 新建库',
   createVaultPrompt: '新库名（a-z 0-9 _ -，1-32 位，例如 work）',
@@ -2072,7 +2080,7 @@ export const ZH = {
   cloudSwitchAccount: '切换账号',
   merchantEndpointLabel: '目标接入点',
   merchantEndpointHint: '要接入的 MengBot 服务地址；换域名时改这里',
-  cloudVaultLabel: '云端库位置（服务端路径）',
+  cloudVaultLabel: '空间位置（云端）',
   vaultOriginLocal: '本地',
   vaultDefaultName: '默认库',
   serverVaultListLabel: '服务器上的库',
@@ -3466,7 +3474,7 @@ export const EN = {
   cloudAdminColRevoked: 'State',
   cloudAdminColOps: 'Actions',
   devicePanelTitle: 'Finish signing in in your browser',
-  localVaultLabel: 'Vault location',
+  localVaultLabel: 'Space location',
   vaultListLabel: 'Vaults on this machine',
   createVaultBtn: '+ New vault',
   createVaultPrompt: 'Vault name (a-z 0-9 _ -, 1-32 chars, e.g. work)',
@@ -3707,7 +3715,7 @@ export const EN = {
   merchantEndpointLabel: 'Target endpoint',
   merchantEndpointHint: 'MengBot endpoint to connect; change it if the domain moves',
   cloudModeDesc: 'Cloud vaults live on your cloud instance (HTTPS). The local vault still works offline — switch back to "Local" to use it.',
-  cloudVaultLabel: 'Cloud vault path (on server)',
+  cloudVaultLabel: 'Space location (cloud)',
   vaultOriginLocal: 'local',
   vaultDefaultName: 'default',
   serverVaultListLabel: 'Vaults on the server',
@@ -8974,11 +8982,13 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
               切的是“面板看哪个空间”，不重启、不改配置；「全部」是只读聚合（服务端也会拒绝写）。 */}
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8, flex: 'none' }} title={t('spaceHint')}>
             <span style={{ fontSize: 11, opacity: 0.62 }}>{t('spaceLabel')}</span>
+            {/* 统一口径：云端模式只留一个空间选择器（右侧库列表），本机模式才用这个下拉 */}
+            {inCloudMode() ? null : (
             <select
               value={viewSpace || 'memory-eternal'}
               onChange={(e) => {
                 // 云端模式：切空间 = 切云端库（并同步切本地库）；本地模式：只是视图过滤
-                if (cloudDataActive) { void switchToLibrary('cloud::' + e.target.value) } else { applyViewSpace(e.target.value) }
+                if (inCloudMode()) { void switchToLibrary('cloud::' + e.target.value) } else { applyViewSpace(e.target.value) }
               }}
               aria-label={t('spaceLabel')}
               style={{
@@ -8994,6 +9004,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
                 </option>
               ))}
             </select>
+            )}
             {(viewSpace || 'memory-eternal') === 'public' ? (
               <span style={{ fontSize: 10.5, opacity: 0.6 }}>{t('spaceAllReadonly')}</span>
             ) : null}

@@ -11149,6 +11149,7 @@
     }
     return "";
   }, "resolveLocalTargetForCloudName");
+  var inCloudMode = /* @__PURE__ */ __name(() => !!String(getApiTarget() || "").trim(), "inCloudMode");
   var normalizeCloudVaultName = /* @__PURE__ */ __name((name) => {
     const n = String(name || "").trim();
     if (!n || n === "default") return "memory-eternal";
@@ -12613,7 +12614,7 @@
     cloudAdminColRevoked: "\u72B6\u6001",
     cloudAdminColOps: "\u64CD\u4F5C",
     devicePanelTitle: "\u5728\u6D4F\u89C8\u5668\u4E2D\u5B8C\u6210\u767B\u5F55",
-    localVaultLabel: "\u8BB0\u5FC6\u5E93\u4F4D\u7F6E",
+    localVaultLabel: "\u7A7A\u95F4\u4F4D\u7F6E",
     vaultListLabel: "\u672C\u673A\u8BB0\u5FC6\u5E93",
     createVaultBtn: "\uFF0B \u65B0\u5EFA\u5E93",
     createVaultPrompt: "\u65B0\u5E93\u540D\uFF08a-z 0-9 _ -\uFF0C1-32 \u4F4D\uFF0C\u4F8B\u5982 work\uFF09",
@@ -12876,7 +12877,7 @@
     cloudSwitchAccount: "\u5207\u6362\u8D26\u53F7",
     merchantEndpointLabel: "\u76EE\u6807\u63A5\u5165\u70B9",
     merchantEndpointHint: "\u8981\u63A5\u5165\u7684 MengBot \u670D\u52A1\u5730\u5740\uFF1B\u6362\u57DF\u540D\u65F6\u6539\u8FD9\u91CC",
-    cloudVaultLabel: "\u4E91\u7AEF\u5E93\u4F4D\u7F6E\uFF08\u670D\u52A1\u7AEF\u8DEF\u5F84\uFF09",
+    cloudVaultLabel: "\u7A7A\u95F4\u4F4D\u7F6E\uFF08\u4E91\u7AEF\uFF09",
     vaultOriginLocal: "\u672C\u5730",
     vaultDefaultName: "\u9ED8\u8BA4\u5E93",
     serverVaultListLabel: "\u670D\u52A1\u5668\u4E0A\u7684\u5E93",
@@ -14268,7 +14269,7 @@
     cloudAdminColRevoked: "State",
     cloudAdminColOps: "Actions",
     devicePanelTitle: "Finish signing in in your browser",
-    localVaultLabel: "Vault location",
+    localVaultLabel: "Space location",
     vaultListLabel: "Vaults on this machine",
     createVaultBtn: "+ New vault",
     createVaultPrompt: "Vault name (a-z 0-9 _ -, 1-32 chars, e.g. work)",
@@ -14509,7 +14510,7 @@
     merchantEndpointLabel: "Target endpoint",
     merchantEndpointHint: "MengBot endpoint to connect; change it if the domain moves",
     cloudModeDesc: 'Cloud vaults live on your cloud instance (HTTPS). The local vault still works offline \u2014 switch back to "Local" to use it.',
-    cloudVaultLabel: "Cloud vault path (on server)",
+    cloudVaultLabel: "Space location (cloud)",
     vaultOriginLocal: "local",
     vaultDefaultName: "default",
     serverVaultListLabel: "Vaults on the server",
@@ -18027,7 +18028,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.61.14" : "";
+  var CLIENT_VERSION = true ? "0.61.15" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18308,7 +18309,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-13T00:07:18+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-13T00:31:55+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);
@@ -19538,12 +19539,12 @@ ${COMPONENTS_CSS}
             onSwitchLang && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { marginLeft: 4, flex: "none" }, title: t("uiLangHint"), "aria-label": t("uiLangLabel"), children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(LangSwitch, { lang, onSwitch: onSwitchLang, hint: t("uiLangHint") }) }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: 6, marginLeft: 8, flex: "none" }, title: t("spaceHint"), children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { fontSize: 11, opacity: 0.62 }, children: t("spaceLabel") }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+              inCloudMode() ? null : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
                 "select",
                 {
                   value: viewSpace || "memory-eternal",
                   onChange: (e) => {
-                    if (cloudDataActive) {
+                    if (inCloudMode()) {
                       void switchToLibrary("cloud::" + e.target.value);
                     } else {
                       applyViewSpace2(e.target.value);
@@ -23078,8 +23079,8 @@ ${t("quoteHint")}`,
       if (cloudTab === "cloud" && String(cloudForm.token || "").trim()) loadCloudPlan();
     }, [cloudTab, cloudForm.token]);
     const isConnected = isCloudUsable(cloudConn) || String(cloudConn.token || "").trim() && cloudConn.mode === "cloud" && !String(cloudConn.lastError || "").trim();
-    const cloudDataActive2 = !!getApiTarget() && !!String(cloudConn.token || cloudForm.token || "").trim();
-    const currentVaultKey = cloudDataActive2 ? "cloud::" + normalizeCloudVaultName(cloudVault) : String(((vaultList || []).find((v) => v.isCurrent) || {}).path || "");
+    const cloudDataActive = !!getApiTarget() && !!String(cloudConn.token || cloudForm.token || "").trim();
+    const currentVaultKey = cloudDataActive ? "cloud::" + normalizeCloudVaultName(cloudVault) : String(((vaultList || []).find((v) => v.isCurrent) || {}).path || "");
     const vaultPickChoices = /* @__PURE__ */ __name(() => {
       const out = [];
       if (hasCloudCred(cloudConn)) {
@@ -23094,22 +23095,22 @@ ${t("quoteHint")}`,
             out.push({
               value: "cloud::" + nm,
               // 格式：云端 库名（账号名）· N 张卡 —— 库名在前，一眼看出是哪个库
-              label: "\u2601 " + nm + "\uFF08" + ownerShort + "\uFF09" + (String(cv && cv.kind || "") === "space" ? t("vaultIsSpace") : "") + (cards == null ? "" : " \xB7 " + cards + " " + t("cardsUnit")) + (noSub ? "\uFF08\u9700\u8BA2\u9605\uFF09" : "") + (cloudDataActive2 && normalizeCloudVaultName(cloudVault) === String(nm) ? " " + t("vaultCurrent") : ""),
+              label: "\u2601 " + nm + "\uFF08" + ownerShort + "\uFF09" + (String(cv && cv.kind || "") === "space" ? t("vaultIsSpace") : "") + (cards == null ? "" : " \xB7 " + cards + " " + t("cardsUnit")) + (noSub ? "\uFF08\u9700\u8BA2\u9605\uFF09" : "") + (cloudDataActive && normalizeCloudVaultName(cloudVault) === String(nm) ? " " + t("vaultCurrent") : ""),
               disabled: noSub
             });
           }
         } else {
           out.push({
             value: "cloud",
-            label: "\u2601 " + ownerShort + (noSub ? "\uFF08\u9700\u8BA2\u9605\uFF09" : "") + (cloudDataActive2 ? " " + t("vaultCurrent") : ""),
-            disabled: noSub && !cloudDataActive2
+            label: "\u2601 " + ownerShort + (noSub ? "\uFF08\u9700\u8BA2\u9605\uFF09" : "") + (cloudDataActive ? " " + t("vaultCurrent") : ""),
+            disabled: noSub && !cloudDataActive
           });
         }
       }
       for (const v of vaultList || []) {
         out.push({
           value: v.path,
-          label: "\u{1F4BE} " + (v.name || v.path) + "\uFF08" + v.cards + " " + t("cardsUnit") + "\uFF09" + (v.kind === "space" ? t("vaultIsSpace") : "") + (v.isCurrent && !cloudDataActive2 ? t("vaultCurrent") : "")
+          label: "\u{1F4BE} " + (v.name || v.path) + "\uFF08" + v.cards + " " + t("cardsUnit") + "\uFF09" + (v.kind === "space" ? t("vaultIsSpace") : "") + (v.isCurrent && !cloudDataActive ? t("vaultCurrent") : "")
         });
       }
       return out;
@@ -23127,7 +23128,7 @@ ${t("quoteHint")}`,
         const firstUsable = opts.find((o) => !o.disabled);
         return firstUsable ? firstUsable.value : currentVaultKey;
       });
-    }, [currentVaultKey, vaultList, cloudDataActive2, cloudVaultList]);
+    }, [currentVaultKey, vaultList, cloudDataActive, cloudVaultList]);
     (0, import_react4.useEffect)(() => {
       if (cloudTab !== "cloud" || isConnected) return;
       if (!String(cloudForm.url || "").trim()) {
@@ -23598,7 +23599,7 @@ ${t("quoteHint")}`,
           return;
         }
         if (!ok) return;
-        if (cloudDataActive2) {
+        if (cloudDataActive) {
           try {
             const conn = readCloudConn();
             const next = { ...conn, mode: "local", active: false };
@@ -23845,7 +23846,7 @@ ${t("quoteHint")}`,
       if (hasCloudCred(cloudConn)) {
         const n = cloudVaultList && cloudVaultList.length ? Number(cloudVaultList[0].cards) || 0 : null;
         const noSub = CLOUD_HEALTH.status === "denied";
-        out.push({ value: "cloud", disabled: noSub && !cloudDataActive2, label: "\u2601 " + t("cloudVaultEntry") + (cloudConn.owner ? " \xB7 " + cloudConn.owner : "") + (noSub && !cloudDataActive2 ? "\uFF08\u9700\u8BA2\u9605\uFF09" : "") + (n === null ? "" : "\uFF08" + n + " " + t("cardsUnit") + "\uFF09") });
+        out.push({ value: "cloud", disabled: noSub && !cloudDataActive, label: "\u2601 " + t("cloudVaultEntry") + (cloudConn.owner ? " \xB7 " + cloudConn.owner : "") + (noSub && !cloudDataActive ? "\uFF08\u9700\u8BA2\u9605\uFF09" : "") + (n === null ? "" : "\uFF08" + n + " " + t("cardsUnit") + "\uFF09") });
       }
       for (const v of vaultList || []) {
         out.push({ value: v.path, label: (v.name || v.path) + (v.owner ? " \xB7 " + v.owner : "") + (v.isCurrent ? " " + t("vaultCurrent") : "") + "\uFF08" + v.cards + " " + t("cardsUnit") + "\uFF09" });
@@ -25335,8 +25336,8 @@ ${t("quoteHint")}`,
                     ] })
                   ] }),
                   isConnected ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { border: "1px solid var(--me-c-border)", borderRadius: 8, padding: "9px 11px", background: "var(--me-c-surface)" }, children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontSize: 11, opacity: 0.6, marginBottom: 3 }, children: cloudDataActive2 ? "\u8BB0\u5FC6\u5E93\u4F4D\u7F6E\uFF08\u4E91\u7AEF\uFF09" : isCloudInstance ? t("cloudVaultLabel") : t("localVaultLabel") }),
-                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontFamily: "ui-monospace,Consolas,monospace", fontSize: 11.5, wordBreak: "break-all" }, children: cloudDataActive2 ? String(getApiTarget()).replace(/^https?:\/\//, "").replace(/\/.*$/, "") + " \xB7 " + normalizeCloudVaultName(cloudVault) + "\uFF08" + (() => {
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontSize: 11, opacity: 0.6, marginBottom: 3 }, children: cloudDataActive ? "\u8BB0\u5FC6\u5E93\u4F4D\u7F6E\uFF08\u4E91\u7AEF\uFF09" : isCloudInstance ? t("cloudVaultLabel") : t("localVaultLabel") }),
+                    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontFamily: "ui-monospace,Consolas,monospace", fontSize: 11.5, wordBreak: "break-all" }, children: cloudDataActive ? String(getApiTarget()).replace(/^https?:\/\//, "").replace(/\/.*$/, "") + " \xB7 " + normalizeCloudVaultName(cloudVault) + "\uFF08" + (() => {
                       const nm = normalizeCloudVaultName(cloudVault);
                       const hit = (Array.isArray(cloudVaultList) ? cloudVaultList : []).find((v) => normalizeCloudVaultName(v && v.name) === nm);
                       return hit && hit.cards != null ? Number(hit.cards) : "?";
@@ -25529,7 +25530,7 @@ ${t("quoteHint")}`,
                           ]
                         }
                       ),
-                      CLOUD_HEALTH.status === "denied" && !cloudDataActive2 && String(cloudConn.url || "").trim() ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+                      CLOUD_HEALTH.status === "denied" && !cloudDataActive && String(cloudConn.url || "").trim() ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
                         "a",
                         {
                           href: String(cloudConn.url).replace(/\/+$/, "") + "/api/pay",

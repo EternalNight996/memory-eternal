@@ -7,11 +7,14 @@ import path from 'node:path'
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..')
 const src = readFileSync(path.join(ROOT, 'src/client/index.tsx'), 'utf8').replace(/\r\n/g, '\n')
 
-test('空间下拉在云端模式下走切库（不是视图过滤）', () => {
-  const i = src.indexOf('cloudDataActive) { void switchToLibrary(')
+test('空间下拉在云端模式下走切库（不是视图过滤），且用模块级 inCloudMode 判断', () => {
+  const i = src.indexOf('if (inCloudMode()) { void switchToLibrary(')
   assert.ok(i > 0, '空间下拉的 onChange 必须按云端/本地分流')
-  const around = src.slice(Math.max(0, i - 200), i + 160)
+  const around = src.slice(Math.max(0, i - 260), i + 200)
   assert.match(around, /applyViewSpace\(e\.target\.value\)/, '本地模式仍要保留视图过滤')
+  // 用模块级判断，绝不能引用 ConfigPanel 里的 cloudDataActive（0.61.14 的 SSR/交互 ReferenceError）
+  assert.ok(!/cloudDataActive/.test(around), '顶栏不能用 cloudDataActive（那是 ConfigPanel 的局部变量）')
+  assert.match(src, /const inCloudMode = \(\) => !!String\(getApiTarget\(\)/, '要有模块级 inCloudMode')
 })
 
 test('云端切库后必须同步切本地（库或空间），找不到要提示', () => {
