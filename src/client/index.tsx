@@ -107,6 +107,32 @@ const appendSpaceParam = (input) => {
  * ⚠️ 上一版误写进某个组件的 useState 初始化函数里，ConfigPanel 看不到 →
  * 面板报 ReferenceError: normalizeCloudVaultName is not defined。模块级才安全。
  */
+/**
+ * 云端库名 → 本机对应路径。
+ *
+ * 业主语义：云端模式切空间 = 切云端库，**本地也要跟着切**。名字对应规则：
+ *   · memory-eternal（云端默认库）→ 本机主库 ~/.dsh/memory-vault
+ *   · 其它 → 先找本机同名库（memory-vault-*），再找同名宿主空间（~/.dsh/memory-spaces/<名>）
+ * 找不到就返回空串（调用方据此提示"本地没有对应库"，而不是偷偷切错）。
+ */
+const resolveLocalTargetForCloudName = (name, localVaults, localSpaces) => {
+  const nm = normalizeCloudVaultName(name)
+  const vaults = Array.isArray(localVaults) ? localVaults : []
+  const spaces = Array.isArray(localSpaces) ? localSpaces : []
+  if (nm === 'memory-eternal') {
+    const main = vaults.find((v) => String((v && v.name) || '') === 'memory-vault')
+    if (main && main.path) return String(main.path)
+  }
+  const same = vaults.find((v) => String((v && v.name) || '') === nm)
+  if (same && same.path) return String(same.path)
+  const sp = spaces.find((x) => String((x && x.space) || '') === nm)
+  if (sp && sp.space) {
+    // 宿主空间的路径不在这里拼：交给 switchLocalVault 用空间名解析（它有 isSpacesPath 校验）
+    return 'space:' + String(sp.space)
+  }
+  return ''
+}
+
 const normalizeCloudVaultName = (name) => {
   const n = String(name || '').trim()
   if (!n || n === 'default') return 'memory-eternal'
@@ -2513,6 +2539,7 @@ uploadBatchRetryNeedSource: '先选择本地源库',
   spacePrivateShort: '私',
   spaceEmptyShort: '空',
   vaultIsSpace: ' · 空间',
+  cloudVaultLocalMissing: '云端已切到 {name}，但本机没有同名库/空间，本地未跟随切换',
   spaceAllReadonly: '只读聚合',
   spaceHint: '只影响本面板看哪个空间：全部 = 只读聚合（不能审批/编辑）。宿主的写入空间由它的密钥决定；面板自己的写入跟随所选空间。',
   spaceAuditHint: '「全部」视图不能审批：先在左上角切到公共或某个宿主空间。',
@@ -4146,6 +4173,7 @@ uploadBatchRetryNeedSource: 'Pick a local source vault first',
   spacePrivateShort: 'priv',
   spaceEmptyShort: 'empty',
   vaultIsSpace: ' · space',
+  cloudVaultLocalMissing: 'Cloud switched to {name}, but no local vault/space with that name',
   spaceAllReadonly: 'read-only aggregate',
   spaceHint: 'Only changes which space this panel reads: All = read-only aggregate (no approve/edit). Where a host writes is decided by its key; panel writes follow the selected space.',
   spaceAuditHint: 'Cannot approve in the All view: switch to Public or a host space first.',
@@ -8948,7 +8976,10 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
             <span style={{ fontSize: 11, opacity: 0.62 }}>{t('spaceLabel')}</span>
             <select
               value={viewSpace || 'memory-eternal'}
-              onChange={(e) => applyViewSpace(e.target.value)}
+              onChange={(e) => {
+                // 云端模式：切空间 = 切云端库（并同步切本地库）；本地模式：只是视图过滤
+                if (cloudDataActive) { void switchToLibrary('cloud::' + e.target.value) } else { applyViewSpace(e.target.value) }
+              }}
               aria-label={t('spaceLabel')}
               style={{
                 fontSize: 11.5, fontWeight: 600, padding: '3px 8px', borderRadius: 999,
@@ -12846,6 +12877,18 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
           return
         }
       }
+      // 业主语义：云端切库 → 本地同名库/空间同步切（找不到就提示，不偷偷切错）
+      try {
+        const localTarget = resolveLocalTargetForCloudName(nm, vaultList, spaceList)
+        if (localTarget && String(localTarget).startsWith('space:')) {
+          const spName = String(localTarget).slice('space:'.length)
+          applyViewSpace(spName)
+        } else if (localTarget) {
+          await switchLocalVault(localTarget)
+        } else {
+          try { notify(t('cloudVaultLocalMissing').replace('{name}', nm), false) } catch { /* 忽略 */ }
+        }
+      } catch { /* 本地切换失败不影响云端已切成功 */ }
       try { setCloudVault(nm); localStorage.setItem('me-cloud-vault', nm) } catch { /* 忽略 */ }
       switchDataSource('cloud')
       return
