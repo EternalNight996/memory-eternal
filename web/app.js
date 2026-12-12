@@ -11133,6 +11133,11 @@
       return input;
     }
   }, "appendSpaceParam");
+  var normalizeCloudVaultName = /* @__PURE__ */ __name((name) => {
+    const n = String(name || "").trim();
+    if (!n || n === "default") return "memory-eternal";
+    return n;
+  }, "normalizeCloudVaultName");
   var setViewSpaceCookie = /* @__PURE__ */ __name((name) => {
     try {
       const v = String(name || "").trim();
@@ -18004,7 +18009,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.61.12" : "";
+  var CLIENT_VERSION = true ? "0.61.13" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18285,7 +18290,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-12T22:15:25+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-12T23:48:10+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);
@@ -22653,11 +22658,6 @@ ${t("quoteHint")}`,
     const batchTargetName = batchFirst ? String(batchFirst.target || "").replace(/\\/g, "/").split("/").filter(Boolean).pop() || "cloud" : "cloud";
     const [cloudVaultList, setCloudVaultList] = (0, import_react4.useState)(null);
     const [cloudVault, setCloudVault] = (0, import_react4.useState)(() => {
-      const normalizeCloudVaultName2 = /* @__PURE__ */ __name((name) => {
-        const n = String(name || "").trim();
-        if (!n || n === "default") return "memory-eternal";
-        return n;
-      }, "normalizeCloudVaultName");
       try {
         return String(localStorage.getItem("me-cloud-vault") || "memory-eternal");
       } catch {

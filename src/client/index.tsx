@@ -96,6 +96,22 @@ const appendSpaceParam = (input) => {
     return base + '?' + qs.toString() + (hashPart ? '#' + hashPart : '')
   } catch { return input }
 }
+
+/**
+ * 云端库名规范化：历史值 'default' 与新展示名 'memory-eternal' 视为同一个库。
+ *
+ * 为什么需要（且必须是**模块级**）：默认库展示名从 default 改成 memory-eternal 后，
+ * 用户 localStorage 里还存着旧值；只做字符串比较会让「当前库」标记消失、下拉选中错位、
+ * 切库被误判成"已经在这个库"而直接 return。
+ *
+ * ⚠️ 上一版误写进某个组件的 useState 初始化函数里，ConfigPanel 看不到 →
+ * 面板报 ReferenceError: normalizeCloudVaultName is not defined。模块级才安全。
+ */
+const normalizeCloudVaultName = (name) => {
+  const n = String(name || '').trim()
+  if (!n || n === 'default') return 'memory-eternal'
+  return n
+}
 const setViewSpaceCookie = (name) => {
   try {
     const v = String(name || '').trim()
@@ -11774,18 +11790,6 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   const [cloudVaultList, setCloudVaultList] = useState(null)
   // 当前选中的云端**库名**（一个账号下可能多个库，切换要带上名字）
   const [cloudVault, setCloudVault] = useState(() => {
-  /**
-   * 云端库名规范化：历史值 'default' 与新展示名 'memory-eternal' 视为同一个库。
-   *
-   * 为什么需要：默认库展示名从 default 改成 memory-eternal（与本地空间口径统一），
-   * 而用户 localStorage 里存着旧值 —— 直接比较会让「当前库」标记消失、下拉选中错位、
-   * 切库被判成"已经在这个库"。
-   */
-  const normalizeCloudVaultName = (name) => {
-    const n = String(name || '').trim()
-    if (!n || n === 'default') return 'memory-eternal'
-    return n
-  }
 
     try { return String(localStorage.getItem('me-cloud-vault') || 'memory-eternal') } catch { return 'memory-eternal' }
   })
