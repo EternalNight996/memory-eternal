@@ -11774,7 +11774,20 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   const [cloudVaultList, setCloudVaultList] = useState(null)
   // 当前选中的云端**库名**（一个账号下可能多个库，切换要带上名字）
   const [cloudVault, setCloudVault] = useState(() => {
-    try { return String(localStorage.getItem('me-cloud-vault') || 'default') } catch { return 'default' }
+  /**
+   * 云端库名规范化：历史值 'default' 与新展示名 'memory-eternal' 视为同一个库。
+   *
+   * 为什么需要：默认库展示名从 default 改成 memory-eternal（与本地空间口径统一），
+   * 而用户 localStorage 里存着旧值 —— 直接比较会让「当前库」标记消失、下拉选中错位、
+   * 切库被判成"已经在这个库"。
+   */
+  const normalizeCloudVaultName = (name) => {
+    const n = String(name || '').trim()
+    if (!n || n === 'default') return 'memory-eternal'
+    return n
+  }
+
+    try { return String(localStorage.getItem('me-cloud-vault') || 'memory-eternal') } catch { return 'memory-eternal' }
   })
   const [cloudVaultQuota, setCloudVaultQuota] = useState(null)
   const [cloudDeviceQuota, setCloudDeviceQuota] = useState(null)
@@ -12163,7 +12176,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
    * 表现就是「云端 default 怎么都切不过去」。
    */
   const currentVaultKey = cloudDataActive
-    ? ('cloud::' + String(cloudVault || 'default'))
+    ? ('cloud::' + normalizeCloudVaultName(cloudVault))
     : String((((vaultList || []).find((v) => v.isCurrent)) || {}).path || '')
 
   /**
@@ -12191,7 +12204,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
               + (String((cv && cv.kind) || '') === 'space' ? t('vaultIsSpace') : '')
               + (cards == null ? '' : ' · ' + cards + ' ' + t('cardsUnit'))
               + (noSub ? '（需订阅）' : '')
-              + (cloudDataActive && String(cloudVault || 'default') === nm ? ' ' + t('vaultCurrent') : ''),
+              + (cloudDataActive && normalizeCloudVaultName(cloudVault) === String(nm) ? ' ' + t('vaultCurrent') : ''),
             disabled: noSub,
           })
         }
@@ -12807,7 +12820,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
       return
     }
     if (String(target).startsWith('cloud')) {
-      const nm = String(target).includes('::') ? String(target).split('::')[1] : 'default'
+      const nm = normalizeCloudVaultName(String(target).includes('::') ? String(target).split('::')[1] : '')
       // ★ 必须真的让服务端切库。
       //
       //   以前这里只 setCloudVault + switchDataSource('cloud')，服务端的激活库**一步没动**：
@@ -14361,11 +14374,11 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
                       </div>
                       <div style={{ fontFamily: 'ui-monospace,Consolas,monospace', fontSize: 11.5, wordBreak: 'break-all' }}>
                         {cloudDataActive
-                          ? (String(getApiTarget()).replace(/^https?:\/\//, '').replace(/\/.*$/, '') + ' · ' + String(cloudVault || 'default')
+                          ? (String(getApiTarget()).replace(/^https?:\/\//, '').replace(/\/.*$/, '') + ' · ' + normalizeCloudVaultName(cloudVault)
                               + '（' + (() => {
                                 // ConfigPanel 里没有 overview 这个 state —— 用云端库清单里对应库的卡片数
-                                const nm = String(cloudVault || 'default')
-                                const hit = (Array.isArray(cloudVaultList) ? cloudVaultList : []).find((v) => String((v && v.name) || '') === nm)
+                                const nm = normalizeCloudVaultName(cloudVault)
+                                const hit = (Array.isArray(cloudVaultList) ? cloudVaultList : []).find((v) => normalizeCloudVaultName(v && v.name) === nm)
                                 return hit && hit.cards != null ? Number(hit.cards) : '?'
                               })() + ' 张）')
                           : (localVault ? localVault.full : '（未取到）')}
