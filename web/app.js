@@ -18028,7 +18028,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.61.19" : "";
+  var CLIENT_VERSION = true ? "0.61.20" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18309,7 +18309,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-13T22:14:09+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-13T23:03:41+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);
@@ -22200,6 +22200,33 @@ ${t("quoteHint")}`,
       if (!base) return "";
       return base + "/api" + path;
     }, "cloudApi");
+    const cloudPostWithFallback = /* @__PURE__ */ __name(async (path, body) => {
+      const base = String(getApiTarget() || cloudConn && cloudConn.url || cloudForm && cloudForm.url || "").trim().replace(/\/+$/, "");
+      if (!base) throw new Error("\u8FD8\u6CA1\u914D\u7F6E\u4E91\u7AEF\u5730\u5740");
+      const tk = String(cloudConn && cloudConn.token || cloudForm && cloudForm.token || "").trim();
+      if (!tk) throw new Error("\u7F3A\u5C11\u4E91\u7AEF\u4EE4\u724C\uFF08\u8BF7\u5148\u767B\u5F55 MengBot \u8D26\u53F7\uFF09");
+      const prefixes = ["/memory-eternal/api", "/api"];
+      let lastErr = null;
+      for (const pre of prefixes) {
+        try {
+          const r = await fetch(base + pre + path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk },
+            body: JSON.stringify(body || {})
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.status === 404 || r.status === 405) {
+            lastErr = new Error("HTTP " + r.status + " " + pre + path);
+            continue;
+          }
+          if (!r.ok || !d.ok) throw new Error(d.error || d.hint || "HTTP " + r.status);
+          return d;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      throw lastErr || new Error("\u8BF7\u6C42\u5931\u8D25");
+    }, "cloudPostWithFallback");
     const [junk, setJunk] = (0, import_react4.useState)(null);
     const [junkBusy, setJunkBusy] = (0, import_react4.useState)(false);
     const [junkErr, setJunkErr] = (0, import_react4.useState)("");
@@ -23735,13 +23762,7 @@ ${t("quoteHint")}`,
         const isSpaceTarget = String(hitVault && hitVault.kind || "") === "space";
         if (isSpaceTarget) {
           try {
-            const r = await fetch(cloudApi2("/spaces/activate"), {
-              method: "POST",
-              headers: { "Content-Type": "application/json", ...cloudForm.token ? { Authorization: "Bearer " + cloudForm.token } : {} },
-              body: JSON.stringify({ space: nm })
-            });
-            const d = await r.json().catch(() => ({}));
-            if (!r.ok || !d.ok) throw new Error(d.error || d.hint || "HTTP " + r.status);
+            await cloudPostWithFallback("/spaces/activate", { space: nm });
           } catch (e) {
             try {
               notify(t("switchVaultFail") + "\uFF1A" + String(e && e.message || e), false);
@@ -23765,13 +23786,7 @@ ${t("quoteHint")}`,
         const targetPath = hitVault && hitVault.root ? String(hitVault.root) : "";
         if (targetPath) {
           try {
-            const r = await fetch(cloudApi2("/vaults/switch"), {
-              method: "POST",
-              headers: { "Content-Type": "application/json", ...cloudForm.token ? { Authorization: "Bearer " + cloudForm.token } : {} },
-              body: JSON.stringify({ path: targetPath })
-            });
-            const d = await r.json().catch(() => ({}));
-            if (!r.ok || !d.ok) throw new Error(d.error || d.hint || "HTTP " + r.status);
+            await cloudPostWithFallback("/vaults/switch", { path: targetPath });
           } catch (e) {
             try {
               notify(t("switchVaultFail") + "\uFF1A" + String(e && e.message || e), false);

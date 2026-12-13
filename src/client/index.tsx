@@ -11414,6 +11414,40 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
     return base + '/api' + path
   }
 
+  /**
+   * 云端 POST（带前缀兜底 + 明确报错）。
+   *
+   * 为什么单独抽出来：空间切换曾"静默无效" ——
+   *   ① 基址只取 cloudForm.url，而面板实际生效的地址在 cloudConn / getApiTarget()；
+   *   ② 服务端同时挂了 /api 与 /memory-eternal/api 两套前缀，只赌其中一套会 404/405；
+   *   ③ 失败时没把 HTTP 状态透出来，用户只看到"没反应"。
+   * 这里：基址依次回退、token 依次回退、两套前缀都试、错误带状态码。
+   */
+  const cloudPostWithFallback = async (path, body) => {
+    const base = String(getApiTarget() || (cloudConn && cloudConn.url) || (cloudForm && cloudForm.url) || '').trim().replace(/\/+$/, '')
+    if (!base) throw new Error('还没配置云端地址')
+    const tk = String((cloudConn && cloudConn.token) || (cloudForm && cloudForm.token) || '').trim()
+    if (!tk) throw new Error('缺少云端令牌（请先登录 MengBot 账号）')
+    const prefixes = ['/memory-eternal/api', '/api']
+    let lastErr = null
+    for (const pre of prefixes) {
+      try {
+        const r = await fetch(base + pre + path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk },
+          body: JSON.stringify(body || {}),
+        })
+        const d = await r.json().catch(() => ({}))
+        if (r.status === 404 || r.status === 405) { lastErr = new Error('HTTP ' + r.status + ' ' + pre + path); continue }
+        if (!r.ok || !d.ok) throw new Error(d.error || d.hint || ('HTTP ' + r.status))
+        return d
+      } catch (e) {
+        lastErr = e
+      }
+    }
+    throw lastErr || new Error('请求失败')
+  }
+
   const [junk, setJunk] = useState(null)          // scanJunk 的结果
   const [junkBusy, setJunkBusy] = useState(false)
   const [junkErr, setJunkErr] = useState('')
@@ -12892,13 +12926,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
       const isSpaceTarget = String((hitVault && hitVault.kind) || '') === 'space'
       if (isSpaceTarget) {
         try {
-          const r = await fetch(cloudApi('/spaces/activate'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(cloudForm.token ? { Authorization: 'Bearer ' + cloudForm.token } : {}) },
-            body: JSON.stringify({ space: nm }),
-          })
-          const d = await r.json().catch(() => ({}))
-          if (!r.ok || !d.ok) throw new Error(d.error || d.hint || ('HTTP ' + r.status))
+          await cloudPostWithFallback('/spaces/activate', { space: nm })
         } catch (e) {
           try { notify(t('switchVaultFail') + '：' + String((e && e.message) || e), false) } catch { /* 忽略 */ }
           return
@@ -12912,13 +12940,8 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
       const targetPath = hitVault && hitVault.root ? String(hitVault.root) : ''
       if (targetPath) {
         try {
-          const r = await fetch(cloudApi('/vaults/switch'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(cloudForm.token ? { Authorization: 'Bearer ' + cloudForm.token } : {}) },
-            body: JSON.stringify({ path: targetPath }),
-          })
-          const d = await r.json().catch(() => ({}))
-          if (!r.ok || !d.ok) throw new Error(d.error || d.hint || ('HTTP ' + r.status))
+          // 同样的兜底：基址/token 依次回退 + 两套前缀都试 + 错误带状态码
+          await cloudPostWithFallback('/vaults/switch', { path: targetPath })
         } catch (e) {
           try { notify(t('switchVaultFail') + '：' + String((e && e.message) || e), false) } catch { /* 忽略 */ }
           return
