@@ -18056,7 +18056,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.61.21" : "";
+  var CLIENT_VERSION = true ? "0.61.22" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18337,7 +18337,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-13T23:47:13+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-14T00:11:48+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);
@@ -20528,7 +20528,7 @@ ${COMPONENTS_CSS}
                 ] }),
                 loading && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(CardsSkeleton, { n: 5 })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { display: view === "graph" ? "flex" : "none", flex: 1, minHeight: 0 }, children: visited.has("graph") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(GraphView, { t, onOpen: openCard, all: allVaults, onAllChange: setAllVaults, onMutate: bump, active: view === "graph", visible: view === "graph", skin }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { display: view === "graph" ? "flex" : "none", flex: 1, minHeight: 0 }, children: visited.has("graph") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(GraphView, { t, onOpen: openCard, all: allVaults, onAllChange: setAllVaults, onMutate: bump, active: view === "graph", visible: view === "graph", skin, version: dataVer }) }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { display: view === "news" ? "contents" : "none" }, children: visited.has("news") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(NewsHub, { t, version: dataVer, onUnreadChange: setNewsUnread }) }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { display: view === "terminal" ? "contents" : "none" }, children: visited.has("terminal") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(TerminalGuide, { t }) }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { display: view === "config" ? "contents" : "none" }, children: visited.has("config") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ConfigPanel, { t, onReload: () => loadAll(), version: dataVer, viewVault, onViewVaultChange: applyViewVault }) }),
@@ -29731,7 +29731,7 @@ ${t("quoteHint")}`,
     ] });
   }
   __name(CardReader, "CardReader");
-  function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visible, skin, maxNodes }) {
+  function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visible, skin, maxNodes, version: version2 }) {
     const nodeCap = Number(maxNodes) > 0 ? Math.max(60, Math.floor(Number(maxNodes))) : 800;
     const [segments, setSegments] = (0, import_react4.useState)([]);
     const [data, setData] = (0, import_react4.useState)(null);
@@ -29812,7 +29812,16 @@ ${t("quoteHint")}`,
         clearTimeout(timer);
         if (seq === seqRef.current) setLoading(false);
       }
-    }, [all]);
+    }, [all, version2]);
+    const verRef = (0, import_react4.useRef)(version2);
+    (0, import_react4.useEffect)(() => {
+      if (verRef.current === version2) return;
+      verRef.current = version2;
+      cacheRef.current.clear();
+      setData(null);
+      setSegments([]);
+      if (active) load([], { force: true });
+    }, [version2, active, load]);
     (0, import_react4.useEffect)(() => {
       if (allRef.current === all) return;
       allRef.current = all;
@@ -29878,7 +29887,7 @@ ${t("quoteHint")}`,
       } finally {
         setFlatLoading(false);
       }
-    }, [all, flatAll]);
+    }, [all, flatAll, version2]);
     (0, import_react4.useEffect)(() => {
       loadFlat();
     }, [loadFlat]);

@@ -9878,7 +9878,7 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
         {/* @view-end cards */}
         <div style={{ display: view === 'graph' ? 'flex' : 'none', flex: 1, minHeight: 0 }}>
           {/* active 必须跟着视图走：以前恒为 true → 打开任何视图都拉 890KB 图谱（约 3.5s） */}
-          {visited.has('graph') && <GraphView t={t} onOpen={openCard} all={allVaults} onAllChange={setAllVaults} onMutate={bump} active={view === 'graph'} visible={view === 'graph'} skin={skin} />}
+          {visited.has('graph') && <GraphView t={t} onOpen={openCard} all={allVaults} onAllChange={setAllVaults} onMutate={bump} active={view === 'graph'} visible={view === 'graph'} skin={skin} version={dataVer} />}
         </div>
         <div style={{ display: view === 'news' ? 'contents' : 'none' }}>
           {visited.has('news') && <NewsHub t={t} version={dataVer} onUnreadChange={setNewsUnread} />}
@@ -18448,7 +18448,7 @@ function CardReader({ t, card, query, onClose, onDelete, onFeedback, onNavigate,
 // 图谱视图。**导出**给极简版（minimal.tsx）复用：极简版必须保留知识图谱，
 // 而图谱的画布/力导向/分层能力都在这里 —— 与其写第二份，不如让两套模板共用同一块画布。
 // 单向依赖：minimal.tsx → index.tsx（本文件不 import minimal.tsx），不会形成循环。
-export function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visible, skin, maxNodes }) {
+export function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visible, skin, maxNodes, version }) {
   // 节点预算：默认 800（经典版原值）。极简版传更小的值——同样的建图成本下，
   // 传输/解析/力导向都按节点数走，300 张能明显更快出图（首个 canvas 帧更早）。
   const nodeCap = Number(maxNodes) > 0 ? Math.max(60, Math.floor(Number(maxNodes))) : 800
@@ -18527,7 +18527,19 @@ export function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visib
       clearTimeout(timer)
       if (seq === seqRef.current) setLoading(false)
     }
-  }, [all])
+  }, [all, version])
+
+  // 切空间 / 数据变更（version = dataVer）：不同空间的层不能混用 → 清缓存 + 回根层重取。
+  // 以前只跟了 all（跨库开关），切空间时图谱一直是旧空间的图，表现就是「切了空间图谱不变」。
+  const verRef = useRef(version)
+  useEffect(() => {
+    if (verRef.current === version) return
+    verRef.current = version
+    cacheRef.current.clear()
+    setData(null)
+    setSegments([])
+    if (active) load([], { force: true })
+  }, [version, active, load])
 
   // 跨库开关：不同库的层不能混用 → 清缓存 + 回根层重取
   useEffect(() => {
@@ -18606,7 +18618,7 @@ export function GraphView({ t, onOpen, all, onAllChange, onMutate, active, visib
     } catch (e) {
       setFlatError({ message: String((e && e.message) || e) })
     } finally { setFlatLoading(false) }
-  }, [all, flatAll])
+  }, [all, flatAll, version])
 
   useEffect(() => { loadFlat() }, [loadFlat])
 
