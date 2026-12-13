@@ -16,12 +16,12 @@ test('空间目标必须走 /spaces/activate，不能走 /vaults/switch', () => 
   assert.ok(end > i, '空间分支之后应当还有库分支')
   const body = src.slice(i, end)
   assert.match(body, /cloudPostWithFallback\('\/spaces\/activate'/, '空间要走激活接口')
-  assert.match(body, /applyViewSpace\(nm\)/, '激活后要把视图切到该空间（请求才会带 ?space=）')
+  assert.match(body, /applyViewSpaceGlobal\(nm\)/, '激活后要把视图切到该空间（请求才会带 ?space=）')
   assert.ok(!/vaults\/switch/.test(body), '空间分支里不该出现 /vaults/switch')
 })
 
 test('切到「库」时要清空空间视图，否则读数仍被旧 ?space= 限制', () => {
-  const i = src.indexOf("applyViewSpace('')")
+  const i = src.indexOf("applyViewSpaceGlobal('')")
   assert.ok(i > 0, '切库分支必须清空视图空间')
   const around = src.slice(Math.max(0, i - 300), i + 300)
   assert.match(around, /resolveLocalTargetForCloudName|targetPath/, '清空动作应发生在云端切库分支内')
@@ -36,4 +36,19 @@ test('云端 POST 必须带前缀兜底与明确报错（治「静默无效」�
   assert.match(body, /'\/memory-eternal\/api'/, '要试 /memory-eternal/api 前缀')
   assert.match(body, /'\/api'/, '要试 /api 前缀')
   assert.match(body, /HTTP ' \+ r\.status/, '失败要把状态码透出来')
+})
+
+test('跨组件引用守卫：ConfigPanel 不得直接调别人作用域里的 applyViewSpace / switchToLibrary', () => {
+  const cfg = src.indexOf('function ConfigPanel(')
+  assert.ok(cfg > 0, '要能找到 ConfigPanel')
+  const tail = src.slice(cfg)
+  // 直接调用（不带 Global 后缀、不是定义）就是 ReferenceError 源
+  assert.ok(!/(?<!const )(?<!function )applyViewSpace\(/.test(tail), 'ConfigPanel 里不能直接 applyViewSpace（那是 MemoryLibraryInner 的）')
+  assert.match(tail, /applyViewSpaceGlobal\(/, '要用写 cookie + 发事件的 Global 版本')
+  // 顶栏下拉同理：它在 MemoryLibraryInner 里，不能调 ConfigPanel 的 switchToLibrary
+  const dd = src.indexOf('value={viewSpace')
+  assert.ok(dd > 0)
+  const ddBody = src.slice(dd, dd + 1600)
+  assert.ok(!/switchToLibrary\(/.test(ddBody.replace(/\/\/.*$/gm, '')), '顶栏下拉不能调 switchToLibrary（跨组件 ReferenceError）')
+  assert.match(ddBody, /cloudSwitchSpace\(/, '顶栏下拉要用模块级 cloudSwitchSpace')
 })

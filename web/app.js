@@ -11150,6 +11150,34 @@
     return "";
   }, "resolveLocalTargetForCloudName");
   var inCloudMode = /* @__PURE__ */ __name(() => !!String(getApiTarget() || "").trim(), "inCloudMode");
+  var cloudSwitchSpace = /* @__PURE__ */ __name(async (name) => {
+    const space2 = String(name || "").trim();
+    if (!space2) throw new Error("\u7A7A\u95F4\u540D\u4E3A\u7A7A");
+    const base = String(getApiTarget() || "").trim().replace(/\/+$/, "");
+    if (!base) throw new Error("\u8FD8\u6CA1\u8FDE\u4E0A\u4E91\u7AEF");
+    const tk = String((readCloudConn() || {}).token || "").trim();
+    if (!tk) throw new Error("\u7F3A\u5C11\u4E91\u7AEF\u4EE4\u724C\uFF08\u8BF7\u5148\u767B\u5F55 MengBot \u8D26\u53F7\uFF09");
+    let lastErr = null;
+    for (const pre of ["/memory-eternal/api", "/api"]) {
+      try {
+        const r = await fetch(base + pre + "/spaces/activate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk },
+          body: JSON.stringify({ space: space2 })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.status === 404 || r.status === 405) {
+          lastErr = new Error("HTTP " + r.status + " " + pre);
+          continue;
+        }
+        if (!r.ok || !d.ok) throw new Error(d.error || d.hint || "HTTP " + r.status);
+        return d;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error("\u6FC0\u6D3B\u5931\u8D25");
+  }, "cloudSwitchSpace");
   var normalizeCloudVaultName = /* @__PURE__ */ __name((name) => {
     const n = String(name || "").trim();
     if (!n || n === "default") return "memory-eternal";
@@ -18028,7 +18056,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.61.20" : "";
+  var CLIENT_VERSION = true ? "0.61.21" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18309,7 +18337,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-13T23:03:41+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-13T23:47:13+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);
@@ -19170,13 +19198,32 @@ ${COMPONENTS_CSS}
       loadAll();
       bump();
     }, [loadAll, bump]);
-    const applyViewSpace2 = (0, import_react4.useCallback)((name) => {
+    const applyViewSpace = (0, import_react4.useCallback)((name) => {
       const next = String(name || "").trim();
       setViewSpaceCookie(next);
       setViewSpaceState(next);
       loadAll();
       bump();
     }, [loadAll, bump]);
+    (0, import_react4.useEffect)(() => {
+      const onSpace = /* @__PURE__ */ __name((e) => {
+        const sp = String(e && e.detail && e.detail.space || "");
+        try {
+          applyViewSpace(sp);
+        } catch {
+        }
+      }, "onSpace");
+      try {
+        window.addEventListener("me-view-space-changed", onSpace);
+      } catch {
+      }
+      return () => {
+        try {
+          window.removeEventListener("me-view-space-changed", onSpace);
+        } catch {
+        }
+      };
+    }, [applyViewSpace]);
     (0, import_react4.useEffect)(() => {
       const onAgents = /* @__PURE__ */ __name(() => {
         bump();
@@ -19544,11 +19591,30 @@ ${COMPONENTS_CSS}
                 {
                   value: viewSpace2 || "memory-eternal",
                   onChange: (e) => {
-                    if (inCloudMode()) {
-                      void switchToLibrary("cloud::" + e.target.value);
-                    } else {
-                      applyViewSpace2(e.target.value);
+                    const v = String(e.target.value || "");
+                    if (!inCloudMode()) {
+                      applyViewSpace(v);
+                      return;
                     }
+                    if (!v || v === "public" || v === "all") {
+                      applyViewSpace(v || "public");
+                      return;
+                    }
+                    void (async () => {
+                      try {
+                        await cloudSwitchSpace(v);
+                        applyViewSpace(v);
+                        try {
+                          notify(t("cloudSpaceActDone").replace("{n}", v), true);
+                        } catch {
+                        }
+                      } catch (err) {
+                        try {
+                          notify(t("switchVaultFail") + "\uFF1A" + String(err && err.message || err), false);
+                        } catch {
+                        }
+                      }
+                    })();
                   },
                   "aria-label": t("spaceLabel"),
                   style: {
@@ -20470,7 +20536,7 @@ ${COMPONENTS_CSS}
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { display: view === "audit" ? "contents" : "none" }, children: visited.has("audit") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(AuditPanel, { t, onReload: () => {
                 loadAll();
                 bump();
-              }, version: dataVer, spaceAll: (viewSpace2 || "public") === "all", spaceName: viewSpace2 || "public", onPickSpace: applyViewSpace2 }) }),
+              }, version: dataVer, spaceAll: (viewSpace2 || "public") === "all", spaceName: viewSpace2 || "public", onPickSpace: applyViewSpace }) }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { display: view === "optimize" ? "contents" : "none" }, children: visited.has("optimize") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RecoverPanel, { t, onReload: () => {
                 loadAll();
                 bump();
@@ -23744,7 +23810,18 @@ ${t("quoteHint")}`,
         setSwitching("");
       }
     }, "switchDataSource");
-    const switchToLibrary2 = /* @__PURE__ */ __name(async (target) => {
+    const applyViewSpaceGlobal = /* @__PURE__ */ __name((name) => {
+      const next = String(name || "").trim();
+      try {
+        setViewSpaceCookie(next);
+      } catch {
+      }
+      try {
+        window.dispatchEvent(new CustomEvent("me-view-space-changed", { detail: { space: next } }));
+      } catch {
+      }
+    }, "applyViewSpaceGlobal");
+    const switchToLibrary = /* @__PURE__ */ __name(async (target) => {
       if (!target || switching) return;
       setSwitchConfirm(null);
       const cloudName = String(target).startsWith("cloud::") ? normalizeCloudVaultName(String(target).split("::")[1]) : "";
@@ -23770,7 +23847,7 @@ ${t("quoteHint")}`,
             }
             return;
           }
-          applyViewSpace(nm);
+          applyViewSpaceGlobal(nm);
           try {
             setCloudVault(nm);
             localStorage.setItem("me-cloud-vault", nm);
@@ -23795,12 +23872,12 @@ ${t("quoteHint")}`,
             return;
           }
         }
-        applyViewSpace("");
+        applyViewSpaceGlobal("");
         try {
           const localTarget = resolveLocalTargetForCloudName(nm, vaultList, spaceList);
           if (localTarget && String(localTarget).startsWith("space:")) {
             const spName = String(localTarget).slice("space:".length);
-            applyViewSpace(spName);
+            applyViewSpaceGlobal(spName);
           } else if (localTarget) {
             await switchLocalVault(localTarget);
           } else {
@@ -25662,7 +25739,7 @@ ${t("quoteHint")}`,
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { fontSize: 11.5, opacity: 0.72, lineHeight: 1.75 }, children: t("switchConfirmBody") }),
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 14 }, children: [
                       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Btn, { variant: "secondary", size: "sm", onClick: () => setSwitchConfirm(null), children: t("cancel") }),
-                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Btn, { variant: "primary", size: "sm", disabled: !!switching, onClick: () => switchToLibrary2(switchConfirm.to), children: t("switchConfirmOk") })
+                      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Btn, { variant: "primary", size: "sm", disabled: !!switching, onClick: () => switchToLibrary(switchConfirm.to), children: t("switchConfirmOk") })
                     ] })
                   ] }) }) : null,
                   cloudConn.mode === "cloud" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { border: "1px solid var(--me-c-border)", borderRadius: 12, background: "var(--me-c-surface)", overflow: "hidden" }, children: [

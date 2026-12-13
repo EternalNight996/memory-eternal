@@ -141,6 +141,40 @@ const resolveLocalTargetForCloudName = (name, localVaults, localSpaces) => {
  */
 const inCloudMode = () => !!String(getApiTarget() || '').trim()
 
+/**
+ * 激活云端空间（模块级，任何组件都能调）。
+ *
+ * 为什么必须是模块级：顶栏空间下拉在 `MemoryLibraryInner` 里，而切换库/空间的
+ * `switchToLibrary` 定义在 `ConfigPanel` 里 —— 跨组件引用在事件里只会抛
+ * `ReferenceError: switchToLibrary is not defined`，被浏览器吞掉，
+ * 表现就是「选了空间毫无反应」，而且服务端日志里连一条请求都没有（已核实）。
+ */
+const cloudSwitchSpace = async (name) => {
+  const space = String(name || '').trim()
+  if (!space) throw new Error('空间名为空')
+  const base = String(getApiTarget() || '').trim().replace(/\/+$/, '')
+  if (!base) throw new Error('还没连上云端')
+  const tk = String((readCloudConn() || {}).token || '').trim()
+  if (!tk) throw new Error('缺少云端令牌（请先登录 MengBot 账号）')
+  let lastErr = null
+  for (const pre of ['/memory-eternal/api', '/api']) {
+    try {
+      const r = await fetch(base + pre + '/spaces/activate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk },
+        body: JSON.stringify({ space }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (r.status === 404 || r.status === 405) { lastErr = new Error('HTTP ' + r.status + ' ' + pre); continue }
+      if (!r.ok || !d.ok) throw new Error(d.error || d.hint || ('HTTP ' + r.status))
+      return d
+    } catch (e) {
+      lastErr = e
+    }
+  }
+  throw lastErr || new Error('激活失败')
+}
+
 const normalizeCloudVaultName = (name) => {
   const n = String(name || '').trim()
   if (!n || n === 'default') return 'memory-eternal'
@@ -8584,13 +8618,24 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
 
   // 切空间：只写 cookie + 重拉（不重启、不改任何配置）。
   // 为什么要重拉全部：卡片/待审/统计/日志/图谱各自缓存，只刷一个会看到“半切换”的界面。
-  const applyViewSpace = useCallback((name) => {
-    const next = String(name || '').trim()
-    setViewSpaceCookie(next)
-    setViewSpaceState(next)
-    loadAll()
-    bump()
-  }, [loadAll, bump])
+    const applyViewSpace = useCallback((name) => {
+      const next = String(name || '').trim()
+      setViewSpaceCookie(next)
+      setViewSpaceState(next)
+      loadAll()
+      bump()
+    }, [loadAll, bump])
+
+    // ConfigPanel 切库/切空间后发 me-view-space-changed：它自己作用域里没有 viewSpace 状态与
+    // 加载器（那边直接调 applyViewSpace 会 ReferenceError，表现为「服务端切了、界面纹丝不动」）。
+    useEffect(() => {
+      const onSpace = (e) => {
+        const sp = String((e && e.detail && e.detail.space) || '')
+        try { applyViewSpace(sp) } catch { /* 忽略 */ }
+      }
+      try { window.addEventListener('me-view-space-changed', onSpace) } catch { /* 非浏览器 */ }
+      return () => { try { window.removeEventListener('me-view-space-changed', onSpace) } catch { /* 忽略 */ } }
+    }, [applyViewSpace])
 
   // 宿主登记/撤销后让顶栏下拉与数据一起刷新（不用手动刷新页面）
   useEffect(() => {
@@ -8987,8 +9032,22 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
             <select
               value={viewSpace || 'memory-eternal'}
               onChange={(e) => {
-                // 云端模式：切空间 = 切云端库（并同步切本地库）；本地模式：只是视图过滤
-                if (inCloudMode()) { void switchToLibrary('cloud::' + e.target.value) } else { applyViewSpace(e.target.value) }
+                // 云端模式：先在后端激活该空间（服务端按激活空间路由读写），再把视图切过去；
+                // 本地模式：只是视图过滤。
+                // 注意：这里**不能**调 switchToLibrary —— 它定义在 ConfigPanel，跨组件引用会
+                // ReferenceError 并被吞掉（表现为「切空间毫无反应」，服务端连请求都收不到）。
+                const v = String(e.target.value || '')
+                if (!inCloudMode()) { applyViewSpace(v); return }
+                if (!v || v === 'public' || v === 'all') { applyViewSpace(v || 'public'); return }
+                void (async () => {
+                  try {
+                    await cloudSwitchSpace(v)
+                    applyViewSpace(v)
+                    try { notify(t('cloudSpaceActDone').replace('{n}', v), true) } catch { /* 忽略 */ }
+                  } catch (err) {
+                    try { notify(t('switchVaultFail') + '：' + String((err && err.message) || err), false) } catch { /* 忽略 */ }
+                  }
+                })()
               }}
               aria-label={t('spaceLabel')}
               style={{
@@ -12895,6 +12954,14 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
    * 真正执行「切库」：下拉只负责选中，这里（经弹窗确认后）才动手。
    * 目标是云端 → 切数据源；目标是本机库 → 换库（同时在读云端的话把数据源落回本地，令牌保留）。
    */
+  // ConfigPanel 里没有 viewSpace 状态与数据加载器（那些在 MemoryLibraryInner）。
+  // 直接调 applyViewSpace 会 ReferenceError，被事件处理器吞掉 → 「切了没反应」。
+  // 这里只写 cookie + 发事件，让记忆库组件自己去切视图 + 重拉。
+  const applyViewSpaceGlobal = (name) => {
+    const next = String(name || '').trim()
+    try { setViewSpaceCookie(next) } catch { /* 忽略 */ }
+    try { window.dispatchEvent(new CustomEvent('me-view-space-changed', { detail: { space: next } })) } catch { /* 忽略 */ }
+  }
   const switchToLibrary = async (target) => {
     if (!target || switching) return
     setSwitchConfirm(null)
@@ -12931,7 +12998,7 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
           try { notify(t('switchVaultFail') + '：' + String((e && e.message) || e), false) } catch { /* 忽略 */ }
           return
         }
-        applyViewSpace(nm) // 之后所有请求带 ?space=<nm>
+        applyViewSpaceGlobal(nm) // 之后所有请求带 ?space=<nm>
         try { setCloudVault(nm); localStorage.setItem('me-cloud-vault', nm) } catch { /* 忽略 */ }
         try { notify(t('cloudSpaceActDone').replace('{n}', nm), true) } catch { /* 忽略 */ }
         switchDataSource('cloud')
@@ -12950,12 +13017,12 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
       // 业主语义：云端切库 → 本地同名库/空间同步切（找不到就提示，不偷偷切错）
       // 切到「库」时必须清掉空间视图：否则请求仍带着旧的 ?space=，读数被限制在旧空间里，
       // 表现就是「库切了但数据没变」。
-      applyViewSpace('')
+      applyViewSpaceGlobal('')
       try {
         const localTarget = resolveLocalTargetForCloudName(nm, vaultList, spaceList)
         if (localTarget && String(localTarget).startsWith('space:')) {
           const spName = String(localTarget).slice('space:'.length)
-          applyViewSpace(spName)
+          applyViewSpaceGlobal(spName)
         } else if (localTarget) {
           await switchLocalVault(localTarget)
         } else {
