@@ -8982,8 +8982,8 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
               切的是“面板看哪个空间”，不重启、不改配置；「全部」是只读聚合（服务端也会拒绝写）。 */}
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8, flex: 'none' }} title={t('spaceHint')}>
             <span style={{ fontSize: 11, opacity: 0.62 }}>{t('spaceLabel')}</span>
-            {/* 统一口径：云端模式只留一个空间选择器（右侧库列表），本机模式才用这个下拉 */}
-            {inCloudMode() ? null : (
+            {/* 空间下拉：本机 / 云端都显示（云端选中 = 切库 + 本地同步切） */}
+            {(
             <select
               value={viewSpace || 'memory-eternal'}
               onChange={(e) => {
@@ -12247,7 +12247,9 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
             value: 'cloud::' + nm,
             // 格式：云端 库名（账号名）· N 张卡 —— 库名在前，一眼看出是哪个库
             label: '☁ ' + nm + '（' + ownerShort + '）'
-              + (String((cv && cv.kind) || '') === 'space' ? t('vaultIsSpace') : '')
+              + (String((cv && cv.kind) || '') === 'space'
+                ? ' · ' + (cv.state === 'active' ? t('cloudSpaceActiveShort') : t('cloudSpaceInactiveShort').replace('{n}', String(cv.expiresInDays == null ? 30 : cv.expiresInDays)))
+                : '')
               + (cards == null ? '' : ' · ' + cards + ' ' + t('cardsUnit'))
               + (noSub ? '（需订阅）' : '')
               + (cloudDataActive && normalizeCloudVaultName(cloudVault) === String(nm) ? ' ' + t('vaultCurrent') : ''),
