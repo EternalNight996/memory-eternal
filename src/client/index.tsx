@@ -8994,7 +8994,8 @@ function MemoryLibraryInner({ t, inModal, onClose, uiMode, onSwitchUiMode, uiLan
               style={{
                 fontSize: 11.5, fontWeight: 600, padding: '3px 8px', borderRadius: 999,
                 border: '1px solid var(--dsw-alias-border-l1, #e5e7eb)',
-                background: 'var(--dsw-alias-bg-l0, #fff)', color: 'inherit', outline: 'none', cursor: 'pointer', maxWidth: 180,
+                // 空间名 + 状态 + 保留期 + 空库标记 会有 20+ 字，180px 一定截断（实测下拉显示不全）→ 放宽到 280
+                background: 'var(--dsw-alias-bg-l0, #fff)', color: 'inherit', outline: 'none', cursor: 'pointer', maxWidth: 280,
               }}
             >
               <option value="public">{t('spacePublicAll')}</option>
@@ -12863,7 +12864,15 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
   const switchToLibrary = async (target) => {
     if (!target || switching) return
     setSwitchConfirm(null)
-    if (target === currentVaultKey) {
+    // 早退只对「真的已经在目标上」成立：
+    //   以前只比 currentVaultKey（= cloud::<cloudVault>），而 cloudVault 会被上一次失败的尝试改掉，
+    //   于是再次选同一个空间 → 直接 return → 界面毫无反应（实测「切换了无实际生效」）。
+    //   现在云端目标额外比「视图空间」：空间要求 viewSpace 也等于它，库要求 viewSpace 为空。
+    const cloudName = String(target).startsWith('cloud::') ? normalizeCloudVaultName(String(target).split('::')[1]) : ''
+    const alreadyOnTarget = cloudName
+      ? (normalizeCloudVaultName(cloudVault) === cloudName && String(viewSpace || '') === (cloudName === 'memory-eternal' ? '' : cloudName))
+      : (target === currentVaultKey)
+    if (alreadyOnTarget) {
       try { notify(t('switchAlready'), true) } catch { /* 忽略 */ }
       return
     }

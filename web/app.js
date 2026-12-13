@@ -18028,7 +18028,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.61.18" : "";
+  var CLIENT_VERSION = true ? "0.61.19" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18309,7 +18309,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-13T21:25:42+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-13T22:14:09+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);
@@ -18990,7 +18990,7 @@ ${COMPONENTS_CSS}
     const [newCard, setNewCard] = (0, import_react4.useState)(null);
     const [dataVer, setDataVer] = (0, import_react4.useState)(0);
     const [viewVault, setViewVaultState] = (0, import_react4.useState)(() => getViewVaultCookie());
-    const [viewSpace, setViewSpaceState] = (0, import_react4.useState)(() => getViewSpaceCookie());
+    const [viewSpace2, setViewSpaceState] = (0, import_react4.useState)(() => getViewSpaceCookie());
     const [spaceList2, setSpaceList] = (0, import_react4.useState)([]);
     const [anonMode, setAnonMode] = (0, import_react4.useState)(false);
     const bump = (0, import_react4.useCallback)(() => setDataVer((v) => v + 1), []);
@@ -19485,10 +19485,10 @@ ${COMPONENTS_CSS}
       setOnlyPinned(false);
       loadCards("all", "", "all", { tag: "" });
     }, "clearAllFilters");
-    const inHostSpace = !!viewSpace && viewSpace !== "public" && viewSpace !== "all" && viewSpace !== "memory-eternal";
+    const inHostSpace = !!viewSpace2 && viewSpace2 !== "public" && viewSpace2 !== "all" && viewSpace2 !== "memory-eternal";
     const authorFilterEl = inHostSpace ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "mc-chip", title: t("authorFilterHint"), children: [
       "\u270D\uFE0F ",
-      t("spaceAuthorOnly").replace("{name}", viewSpace)
+      t("spaceAuthorOnly").replace("{name}", viewSpace2)
     ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
       "select",
       {
@@ -19542,7 +19542,7 @@ ${COMPONENTS_CSS}
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
                 "select",
                 {
-                  value: viewSpace || "memory-eternal",
+                  value: viewSpace2 || "memory-eternal",
                   onChange: (e) => {
                     if (inCloudMode()) {
                       void switchToLibrary("cloud::" + e.target.value);
@@ -19557,11 +19557,12 @@ ${COMPONENTS_CSS}
                     padding: "3px 8px",
                     borderRadius: 999,
                     border: "1px solid var(--dsw-alias-border-l1, #e5e7eb)",
+                    // 空间名 + 状态 + 保留期 + 空库标记 会有 20+ 字，180px 一定截断（实测下拉显示不全）→ 放宽到 280
                     background: "var(--dsw-alias-bg-l0, #fff)",
                     color: "inherit",
                     outline: "none",
                     cursor: "pointer",
-                    maxWidth: 180
+                    maxWidth: 280
                   },
                   children: [
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "public", children: t("spacePublicAll") }),
@@ -19569,9 +19570,9 @@ ${COMPONENTS_CSS}
                   ]
                 }
               ),
-              (viewSpace || "memory-eternal") === "public" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { fontSize: 10.5, opacity: 0.6 }, children: t("spaceAllReadonly") }) : null,
+              (viewSpace2 || "memory-eternal") === "public" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { fontSize: 10.5, opacity: 0.6 }, children: t("spaceAllReadonly") }) : null,
               (() => {
-                const cur = (spaceList2 || []).find((x) => x.space === viewSpace);
+                const cur = (spaceList2 || []).find((x) => x.space === viewSpace2);
                 if (!cur || !cur.cloud) return null;
                 const call = /* @__PURE__ */ __name(async (path, body, okText) => {
                   try {
@@ -20469,7 +20470,7 @@ ${COMPONENTS_CSS}
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { display: view === "audit" ? "contents" : "none" }, children: visited.has("audit") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(AuditPanel, { t, onReload: () => {
                 loadAll();
                 bump();
-              }, version: dataVer, spaceAll: (viewSpace || "public") === "all", spaceName: viewSpace || "public", onPickSpace: applyViewSpace2 }) }),
+              }, version: dataVer, spaceAll: (viewSpace2 || "public") === "all", spaceName: viewSpace2 || "public", onPickSpace: applyViewSpace2 }) }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { display: view === "optimize" ? "contents" : "none" }, children: visited.has("optimize") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RecoverPanel, { t, onReload: () => {
                 loadAll();
                 bump();
@@ -23719,7 +23720,9 @@ ${t("quoteHint")}`,
     const switchToLibrary2 = /* @__PURE__ */ __name(async (target) => {
       if (!target || switching) return;
       setSwitchConfirm(null);
-      if (target === currentVaultKey) {
+      const cloudName = String(target).startsWith("cloud::") ? normalizeCloudVaultName(String(target).split("::")[1]) : "";
+      const alreadyOnTarget = cloudName ? normalizeCloudVaultName(cloudVault) === cloudName && String(viewSpace || "") === (cloudName === "memory-eternal" ? "" : cloudName) : target === currentVaultKey;
+      if (alreadyOnTarget) {
         try {
           notify(t("switchAlready"), true);
         } catch {
