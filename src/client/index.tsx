@@ -12875,6 +12875,31 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
       //   切到 default 后顶部统计变成 1（那是新库），但卡片列表还是 mengbot 的 9987 张。
       //   正确顺序：先 POST /vaults/switch { path }，成功再切数据源。
       const hitVault = (Array.isArray(cloudVaultList) ? cloudVaultList : []).find((v) => v.name === nm)
+      // ★ 空间不能走 /vaults/switch：
+      //   /vaults/switch 是「切库」，而空间目录（<库>/memory-spaces/<空间>）被路径守卫拦下 →
+      //   实测返回 403 PATH_NOT_ALLOWED，界面表现为「空间切换失效、库没跟着变」。
+      //   正确链路：激活该空间（服务端按激活空间路由读写）→ 再把面板视图切到它，
+      //   这样 apiFetch 会自动带 ?space=，读数才跟着变。
+      const isSpaceTarget = String((hitVault && hitVault.kind) || '') === 'space'
+      if (isSpaceTarget) {
+        try {
+          const r = await fetch(cloudApi('/spaces/activate'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(cloudForm.token ? { Authorization: 'Bearer ' + cloudForm.token } : {}) },
+            body: JSON.stringify({ space: nm }),
+          })
+          const d = await r.json().catch(() => ({}))
+          if (!r.ok || !d.ok) throw new Error(d.error || d.hint || ('HTTP ' + r.status))
+        } catch (e) {
+          try { notify(t('switchVaultFail') + '：' + String((e && e.message) || e), false) } catch { /* 忽略 */ }
+          return
+        }
+        applyViewSpace(nm) // 之后所有请求带 ?space=<nm>
+        try { setCloudVault(nm); localStorage.setItem('me-cloud-vault', nm) } catch { /* 忽略 */ }
+        try { notify(t('cloudSpaceActDone').replace('{n}', nm), true) } catch { /* 忽略 */ }
+        switchDataSource('cloud')
+        return
+      }
       const targetPath = hitVault && hitVault.root ? String(hitVault.root) : ''
       if (targetPath) {
         try {
@@ -12891,6 +12916,9 @@ function ConfigPanel({ t, onReload, version, compact, viewVault, onViewVaultChan
         }
       }
       // 业主语义：云端切库 → 本地同名库/空间同步切（找不到就提示，不偷偷切错）
+      // 切到「库」时必须清掉空间视图：否则请求仍带着旧的 ?space=，读数被限制在旧空间里，
+      // 表现就是「库切了但数据没变」。
+      applyViewSpace('')
       try {
         const localTarget = resolveLocalTargetForCloudName(nm, vaultList, spaceList)
         if (localTarget && String(localTarget).startsWith('space:')) {
@@ -20221,4 +20249,3 @@ function fmtDate(iso) {
   const hm = localClock(d)
   return sameDay ? hm : `${d.getMonth() + 1}-${d.getDate()} ${hm}`
 }
-

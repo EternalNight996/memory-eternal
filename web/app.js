@@ -18028,7 +18028,7 @@ ${COMPONENTS_CSS}
 }
 
 `;
-  var CLIENT_VERSION = true ? "0.61.17" : "";
+  var CLIENT_VERSION = true ? "0.61.18" : "";
   function TerminalGuide({ t }) {
     const [copied, setCopied] = (0, import_react4.useState)("");
     const runCmd = "dsh-memory tui";
@@ -18309,7 +18309,7 @@ ${COMPONENTS_CSS}
     ] });
   }
   __name(WorkingNoteCard, "WorkingNoteCard");
-  var BUILD_AT = true ? "2026-12-13T20:42:05+08:00" : "dev";
+  var BUILD_AT = true ? "2026-12-13T21:25:42+08:00" : "dev";
   var BUILD_MIN = true ? false : null;
   function MemoryLibrary(props) {
     const [epoch, setEpoch] = (0, import_react4.useState)(0);
@@ -23729,6 +23729,36 @@ ${t("quoteHint")}`,
       if (String(target).startsWith("cloud")) {
         const nm = normalizeCloudVaultName(String(target).includes("::") ? String(target).split("::")[1] : "");
         const hitVault = (Array.isArray(cloudVaultList) ? cloudVaultList : []).find((v) => v.name === nm);
+        const isSpaceTarget = String(hitVault && hitVault.kind || "") === "space";
+        if (isSpaceTarget) {
+          try {
+            const r = await fetch(cloudApi2("/spaces/activate"), {
+              method: "POST",
+              headers: { "Content-Type": "application/json", ...cloudForm.token ? { Authorization: "Bearer " + cloudForm.token } : {} },
+              body: JSON.stringify({ space: nm })
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.ok) throw new Error(d.error || d.hint || "HTTP " + r.status);
+          } catch (e) {
+            try {
+              notify(t("switchVaultFail") + "\uFF1A" + String(e && e.message || e), false);
+            } catch {
+            }
+            return;
+          }
+          applyViewSpace(nm);
+          try {
+            setCloudVault(nm);
+            localStorage.setItem("me-cloud-vault", nm);
+          } catch {
+          }
+          try {
+            notify(t("cloudSpaceActDone").replace("{n}", nm), true);
+          } catch {
+          }
+          switchDataSource("cloud");
+          return;
+        }
         const targetPath = hitVault && hitVault.root ? String(hitVault.root) : "";
         if (targetPath) {
           try {
@@ -23747,6 +23777,7 @@ ${t("quoteHint")}`,
             return;
           }
         }
+        applyViewSpace("");
         try {
           const localTarget = resolveLocalTargetForCloudName(nm, vaultList, spaceList);
           if (localTarget && String(localTarget).startsWith("space:")) {
