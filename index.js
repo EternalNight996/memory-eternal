@@ -1524,7 +1524,28 @@ export function apply(ctx, config) {
         const cfg = settings.get() ?? {}
         if (cfg.enabled === false || cfg.coreMemoryEnabled === false) { clearSection(); lastText = ''; return }
         const { coreMemoryPrompt } = await import('./lib/core-memory.js')
-        const out = await coreMemoryPrompt(vaultDir(), {
+        // 核心记忆分「私有 / 共用」（2026-12-14 业主口径）：
+        //   · 私有 = 本宿主自己的空间（dsh），读全部已批准 core 卡；
+        //   · 共用 = 主库 + 其它宿主空间里 **visibility=public** 的已批准 core 卡（业主批过才共享）。
+        // 以前只读 vaultDir() 一个库 → 别的宿主写的私有核心会被自己读到，而共用核心反而读不到。
+        const coreTargets = []
+        let ownRoot = ''
+        try {
+          const own = ensureHostSpace(vaultDir(), 'dsh')
+          if (own.ok && own.root) { ownRoot = own.root; coreTargets.push({ space: 'dsh', root: own.root, visibility: '' }) }
+        } catch { /* 没权限就只读公共 */ }
+        const main = vaultDir()
+        if (!ownRoot || path.resolve(main) !== path.resolve(ownRoot)) {
+          coreTargets.push({ space: 'memory-eternal', root: main, visibility: 'public' })
+        }
+        try {
+          for (const a of listAgents(vaultDir())) {
+            if (a.revokedAt || a.name === 'dsh') continue
+            const d = agentSpaceRoot(a.name)
+            if (d.exists) coreTargets.push({ space: a.name, root: d.root, visibility: 'public' })
+          }
+        } catch { /* 注册表读不到：只给主库公共 */ }
+        const out = await coreMemoryPrompt(coreTargets, {
           enabled: true,
           limit: cfg.coreMemoryLimit,
           maxChars: cfg.coreMemoryMaxChars,
