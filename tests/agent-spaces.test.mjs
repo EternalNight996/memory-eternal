@@ -87,22 +87,26 @@ test('写入落点（v2）：写自己的库；project 永远私有；显式 pri
   ensureVault(vault)
   createAgent(vault, { name: 'chatbot' })
   const identity = { kind: 'agent', name: 'chatbot', agent: { name: 'chatbot', grants: { publicWrite: false, privateAutoApprove: false } } }
-  // 普通 knowledge：落到自己的库，可见性 public（v2 里 public 不需要额外授权，边界是人工审核）
+  // 2026-12-15 业主口径：记忆（knowledge）与核心记忆（core）默认都是各宿主私有的
   const own = writeTargetOf(identity, '', 'knowledge', { publicRoot: vault })
   assert.equal(own.ok, true)
   assert.equal(own.space, 'chatbot')
-  assert.equal(own.visibility, 'public')
+  assert.equal(own.visibility, 'private')
   assert.equal(path.basename(own.root), 'chatbot')
-  // project：永远 private
-  const proj = writeTargetOf(identity, '', 'project', { publicRoot: vault })
+  // 要共用必须显式 public（真实写入仍要业主人工批准）
+  const shared = writeTargetOf(identity, '', 'knowledge', { publicRoot: vault, visibility: 'public' })
+  assert.equal(shared.visibility, 'public')
+  // project：永远 private（哪怕显式 public）
+  const proj = writeTargetOf(identity, '', 'project', { publicRoot: vault, visibility: 'public' })
   assert.equal(proj.visibility, 'private')
   // 显式 private 覆盖
   const priv = writeTargetOf(identity, '', 'knowledge', { publicRoot: vault, visibility: 'private' })
   assert.equal(priv.visibility, 'private')
-  // 旧参数 space=public 仍然可用（=写自己的库、public 可见）
+  // 旧参数 space=public 仍然可用（=写自己的库）；没给 visibility 时仍是私有
   const pub = writeTargetOf(identity, 'public', 'knowledge', { publicRoot: vault })
   assert.equal(pub.ok, true)
   assert.equal(pub.space, 'chatbot')
+  assert.equal(pub.visibility, 'private')
   // 写别人的库：拒绝
   const other = writeTargetOf(identity, 'dsh', 'knowledge', { publicRoot: vault })
   assert.equal(other.ok, false)

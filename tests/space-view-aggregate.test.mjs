@@ -53,10 +53,10 @@ test('切空间后统计类接口同步切换（overview / stats / graph / type-
   const owner = { 'x-me-owner': '1' }
 
   // 主库 2 张、宿主空间 3 张，都带同一个类型标签，便于断言「求和」
-  await writeCard(vault, { kind: 'knowledge', title: '主库一', body: '主库正文一。', status: 'approved', tags: ['知识类型:部署运维'] })
-  await writeCard(vault, { kind: 'knowledge', title: '主库二', body: '主库正文二。', status: 'approved', tags: ['知识类型:部署运维'] })
+  await writeCard(vault, { kind: 'knowledge', title: '主库一', body: '主库正文一。', status: 'approved', visibility: 'public', tags: ['知识类型:部署运维'] })
+  await writeCard(vault, { kind: 'knowledge', title: '主库二', body: '主库正文二。', status: 'approved', visibility: 'public', tags: ['知识类型:部署运维'] })
   for (const i of [1, 2, 3]) {
-    await writeCard(hostRoot, { kind: 'knowledge', title: '宿主' + i, body: '宿主正文' + i + '。', status: 'approved', tags: ['知识类型:部署运维'] })
+    await writeCard(hostRoot, { kind: 'knowledge', title: '宿主' + i, body: '宿主正文' + i + '。', status: 'approved', visibility: 'public', tags: ['知识类型:部署运维'] })
   }
 
   const j = async (route, headers = owner) => {

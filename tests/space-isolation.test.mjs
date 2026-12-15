@@ -125,7 +125,7 @@ test('空间隔离：显式 space=public 仍然可用（只读联邦视图，是
   createAgent(root, { name: 'agent-b' })
   const dirB = spaceDirOf('agent-b')
   await ensureVault(dirB)
-  await writeCard(dirB, { kind: 'knowledge', title: 'B的公共卡', body: '公共内容', status: 'approved' })
+  await writeCard(dirB, { kind: 'knowledge', title: 'B的公共卡', body: '公共内容', status: 'approved', visibility: 'public' })
   await writeCard(dirB, { kind: 'knowledge', title: 'B的私有卡', body: '私有内容', status: 'approved', visibility: 'private' })
   const call = harness(root)
 
