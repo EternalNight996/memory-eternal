@@ -180,11 +180,52 @@ const normalizeCloudVaultName = (name) => {
   if (!n || n === 'default') return 'memory-eternal'
   return n
 }
+// 当前视图空间（模块级）：**不依赖 cookie**。
+// 为什么要有这个：面板在 DSH 里是 iframe，某些环境里 document.cookie 写不进去/带不出来
+// （实测 2026-12-15：顶栏切到 autokill-purge，列表与统计仍是主库 10829 —— 服务端根本没收到空间）。
+// 现在所有 GET 数据请求都会显式带 ?space=，cookie 只作为「记住上次选择」的冗余。
+let VIEW_SPACE_ACTIVE = ''
+try {
+  const m = new RegExp('(?:^|;\\s*)' + VIEW_SPACE_COOKIE + '=([^;]*)').exec(String(document.cookie || ''))
+  if (m && m[1]) VIEW_SPACE_ACTIVE = decodeURIComponent(m[1]).trim()
+} catch { /* 非浏览器/被沙箱禁掉 cookie */ }
+
+/** 给数据请求补 ?space=（GET、命中本插件 API、且调用方没有显式指定时）。 */
+function meWithSpace(url) {
+  if (!VIEW_SPACE_ACTIVE) return url
+  const raw = String(url || '')
+  if (!raw || !raw.includes('/memory-eternal/api')) return url
+  if (raw.includes('/ui/') || raw.includes('/api/ui')) return url   // 静态资源不掺和
+  if (/[?&]space=/.test(raw)) return url
+  try {
+    const u = new URL(raw, (typeof location !== 'undefined' ? location.origin : 'http://127.0.0.1'))
+    u.searchParams.set('space', VIEW_SPACE_ACTIVE)
+    return raw.startsWith('http') ? u.toString() : (u.pathname + u.search)
+  } catch { return url }
+}
+
+// 一处接管所有 fetch：200+ 个调用点不用逐个改，也不会漏。
+if (typeof window !== 'undefined' && typeof window.fetch === 'function' && !window.__meSpaceFetch) {
+  const rawFetch = window.fetch.bind(window)
+  window.__meSpaceFetch = true
+  window.fetch = function (input, init) {
+    try {
+      const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase()
+      if (method === 'GET' && VIEW_SPACE_ACTIVE) {
+        if (typeof input === 'string') input = meWithSpace(input)
+        else if (input && typeof input === 'object' && typeof input.url === 'string' && !(input instanceof Request)) input = meWithSpace(input.url)
+      }
+    } catch { /* 补参失败按原请求发 */ }
+    return rawFetch(input, init)
+  }
+}
+
 const setViewSpaceCookie = (name) => {
   try {
     const v = String(name || '').trim()
+    VIEW_SPACE_ACTIVE = v
     document.cookie = VIEW_SPACE_COOKIE + '=' + encodeURIComponent(v) + '; path=/; max-age=' + (v ? 31536000 : 0) + '; SameSite=Lax'
-  } catch { /* 非浏览器环境忽略 */ }
+  } catch { /* 非浏览器环境忽略：模块级 VIEW_SPACE_ACTIVE 仍生效 */ }
 }
 // ---- 运行位置（本地 / 云端）------------------------------------------------
 // 切换器把 `API` 从相对路径改成云端绝对地址，并给所有请求注入 Authorization。
