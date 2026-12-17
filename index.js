@@ -41,7 +41,7 @@ import { resolveCaptureTarget, CLOUD_WRITE_MODES } from './lib/capture-target.js
 import { ensureHostSpace, listAgents, agentSpaceRoot } from './lib/agent-registry.js'
 import { createHub } from './lib/sse.js'
 import { summarizeTurn, summarizeTurnDetailed, routeCandidates, sessionRouteFrom, extractLastTurn, sliceNewEvents, sessionEvents, sessionEventApi, createCaptureHealth, resolveRoute, captureCard, captureUpdate, pickNeighbors, hasUsableContent, deriveTitle, looksTruncated, maxTokenLadder, guessRawKind, preferenceLines, DEFAULT_CAPTURE_MAX_TOKENS, MAX_CAPTURE_MAX_TOKENS } from './lib/capture.js'
-import { markCloudSynced } from './lib/vault.js'
+import { markCloudSynced, resolveCardPath } from './lib/vault.js'
 import { logActivity, localIPv4 } from './lib/db.js'
 import { createApi, json, encodeBody, crossOriginError, emptyNumericFields } from './lib/api.js'
 import { appendCaptureLog, readCaptureLog, rotateCaptureLog } from './lib/capture-log.js'
@@ -1352,12 +1352,28 @@ export function apply(ctx, config) {
       // 反过来写会让「追加到已有卡」永远走进「模型判定不值得保存」被静默跳过。
       if (result.append_to) {
         // 模型判定属于已有卡 → 追加更新记录，不新建（boujoy 语义）。
-        await captureUpdate(root, result.append_to, result.update, { threshold: cfg.dedupThreshold })
-        countWrite()
-        // 操作对象是已有卡：优先反查它的标题，读不到再用这次追加的内容开头兜底
-        const appT = (await titleAtPath(root, result.append_to)) || shortTitle(result.update) || shortTitle(result.title) || shortTitle(preview(text))
-        logCapture(sessionId, 'appended', `追加更新「${appT}」（模型判定属于已有卡）`, { path: result.append_to, model: route.model, title: appT, preview: preview(text) })
-        return
+        // 模型常把「标题派生的裸 slug」当成 path 返回（不带 kind 根目录、不带 .md），
+        // 直接拿它调 appendUpdate 必然落空 → 抛「卡片不存在」→ 整轮沉淀被记成异常、内容白丢。
+        // 现在先归一成库里真实的 path 再追加。
+        const appendTarget = resolveCardPath(root, result.append_to) || result.append_to
+        try {
+          await captureUpdate(root, appendTarget, result.update, { threshold: cfg.dedupThreshold })
+          countWrite()
+          // 操作对象是已有卡：优先反查它的标题，读不到再用这次追加的内容开头兜底
+          const appT = (await titleAtPath(root, appendTarget)) || shortTitle(result.update) || shortTitle(result.title) || shortTitle(preview(text))
+          logCapture(sessionId, 'appended', `追加更新「${appT}」（模型判定属于已有卡）`, { path: appendTarget, model: route.model, title: appT, preview: preview(text) })
+          return
+        } catch (err) {
+          // 目标卡确实不存在（被删/被合并/模型给了别的库的 path）：**不丢内容**，
+          // 降级成新建卡继续走下面的流程，并把原因记成 warn 而不是 fail。
+          if (!String((err && err.message) || '').startsWith('卡片不存在')) throw err
+          logCapture(sessionId, 'warn', `追加目标不存在（${result.append_to}）→ 改为新建卡片，内容不丢弃`, { model: route.model, preview: preview(text) })
+          const fbBody = String(result.update || '').trim()
+          result.body = fbBody
+          result.title = result.title || deriveTitle(fbBody)
+          result.kind = result.kind || guessRawKind({ title: result.title, body: fbBody })
+          result.save = true
+        }
       }
       if (result.save !== true) { logCapture(sessionId, 'skip', '模型判定不值得保存', { model: route.model, preview: preview(text) }); return }
       const card = {
