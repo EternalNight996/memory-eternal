@@ -67,6 +67,9 @@ test('H2：上限口径（默认 2MB；大体积路由显式放宽；导入保�
   assert.equal(bodyLimitFor('/vaults/import-into'), LARGE_BODY_BYTES)
   assert.equal(bodyLimitFor('/import'), MAX_CHUNK_BYTES)
   assert.equal(bodyLimitFor('/import/chunk'), MAX_CHUNK_BYTES)
+  // issue #79：空间备份还原（zip base64 放 JSON body）必须走大体积档，不能套默认 2MB
+  assert.equal(bodyLimitFor('/spaces/import'), LARGE_BODY_BYTES)
+  assert.equal(bodyLimitFor('/vaults/upload/begin'), LARGE_BODY_BYTES)
   assert.equal(MAX_CHUNK_BYTES, 16 * 1024 * 1024, '16MB 是分片导入对外的既有承诺')
 })
 
