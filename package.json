@@ -1,6 +1,6 @@
 {
   "name": "@mengbot/mem",
-  "version": "0.62.0",
+  "version": "0.62.1",
   "description": "记忆核心（Memory Eternal）：自研的 DeepSeek Harness 记忆插件，不移植任何既有记忆框架——对话结束后自动沉淀知识卡到本地 Markdown Vault（自研去重、自研 CJK 检索、可 git 管理），设置页提供图形化知识库（统计 / 搜索 / 知识图谱 + 侧边栏一键弹窗），Agent 通过 memory_recall 工具按需召回历史上下文。零人工干预。",
   "icon": "assets/icon.png",
   "license": "MIT",
@@ -187,7 +187,105 @@
         "web",
         "desktop"
       ]
-    }
+    },
+    "dataDirsVersion": 3,
+    "dataDirs": [
+      {
+        "id": "memory-eternal-vault",
+        "root": "dshHome",
+        "path": "memory-vault",
+        "env": [
+          "MEMORY_VAULT_DIR"
+        ],
+        "allowOutsideHome": true,
+        "role": "config",
+        "consistency": "sqlite-wal",
+        "label": {
+          "zh": "记忆核心知识库",
+          "en": "Memory Eternal vault"
+        },
+        "exclude": [
+          "*.lock",
+          "*.tmp",
+          "*.log"
+        ]
+      },
+      {
+        "id": "memory-eternal-spaces",
+        "root": "dshHome",
+        "path": "memory-spaces",
+        "env": [
+          "MEMORY_SPACES_DIR"
+        ],
+        "allowOutsideHome": true,
+        "role": "config",
+        "consistency": "sqlite-wal",
+        "label": {
+          "zh": "宿主私有记忆空间",
+          "en": "Host private memory spaces"
+        },
+        "exclude": [
+          "*.lock",
+          "*.tmp",
+          "*.log"
+        ]
+      },
+      {
+        "id": "memory-eternal-working",
+        "root": "dshHome",
+        "path": "memory-eternal.working",
+        "role": "config",
+        "label": {
+          "zh": "会话工作区草稿",
+          "en": "Session working drafts"
+        },
+        "exclude": [
+          "*.lock",
+          "*.tmp",
+          "*.log"
+        ]
+      },
+      {
+        "id": "memory-eternal-config",
+        "root": "dshHome",
+        "path": "memory-eternal-config.json",
+        "role": "config",
+        "label": {
+          "zh": "记忆核心配置",
+          "en": "Memory Eternal settings"
+        }
+      },
+      {
+        "id": "memory-eternal-config-overrides",
+        "root": "dshHome",
+        "path": "memory-eternal-config-overrides.json",
+        "role": "config",
+        "label": {
+          "zh": "记忆核心配置覆盖",
+          "en": "Memory Eternal settings overrides"
+        }
+      },
+      {
+        "id": "memory-eternal-active-vault",
+        "root": "dshHome",
+        "path": "memory-eternal-active-vault.json",
+        "role": "config",
+        "label": {
+          "zh": "当前激活记忆库偏好",
+          "en": "Active vault preference"
+        }
+      },
+      {
+        "id": "memory-eternal-mcp-mount",
+        "root": "dshHome",
+        "path": "memory-eternal-mcp-mount.json",
+        "role": "config",
+        "label": {
+          "zh": "MCP 挂载登记",
+          "en": "MCP mount registry"
+        }
+      }
+    ]
   },
   "npmName": "@mengbot/mem"
 }
