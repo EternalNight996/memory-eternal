@@ -29,6 +29,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { assertNotesClean, isMojibake, readNotesFile, findReleaseNotesFile, bodiesMatch } from './release-notes-guard.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -176,8 +177,17 @@ step(2, '准备发布说明')
 const notesFile = opt('notes-file')
 let notes = ''
 if (notesFile) {
-  notes = fs.readFileSync(path.resolve(ROOT, notesFile), 'utf8')
+  notes = readNotesFile(ROOT, notesFile)
 } else {
+  // 仓库里留了整篇发版说明就优先用它（docs/release-notes/release-notes-<version>.md）；
+  // 这是 GitHub Release 正文的权威来源，比 CHANGELOG 单行摘要完整。
+  const fullNotes = findReleaseNotesFile(ROOT, pkg.version)
+  if (fullNotes) {
+    notes = readNotesFile(ROOT, fullNotes)
+    say(`使用仓库发版说明：${path.relative(ROOT, fullNotes)}`)
+  }
+}
+if (!notes) {
   // 从 docs/CHANGELOG.md 取该版本那一行（| **v0.10.0** | 日期 | 说明 |）；README 精简为落地页后兼容旧位置
   const logFile = ['docs/CHANGELOG.md', 'README.md'].map((f) => path.join(ROOT, f)).find((f) => fs.existsSync(f))
   const logText = logFile ? fs.readFileSync(logFile, 'utf8') : ''
@@ -190,6 +200,7 @@ if (notesFile) {
     row ? row.replace(/^\|\s*/, '').replace(/\s*\|\s*$/, '').split(/\s*\|\s*/).slice(1).join(' — ') : '（CHANGELOG 里没有这一版，请用 --notes-file 指定）',
   ].join('\n')
 }
+assertNotesClean(notes, notesFile || '发布说明')
 say(notes.split('\n').slice(0, 6).join('\n') + (notes.split('\n').length > 6 ? '\n…' : ''))
 const notesPath = path.join(os.tmpdir(), `memory-eternal-release-${tag}.md`)
 fs.writeFileSync(notesPath, notes, 'utf8')
@@ -284,10 +295,27 @@ else {
   if (exists.ok) {
     const r = run('gh', ['release', 'edit', tag, '--repo', 'EternalNight996/memory-eternal', '--title', title, '--notes-file', notesPath], { allowFail: true })
     say(`GitHub Release 已存在 → ${r.ok ? '已更新说明' : '更新失败：' + r.out.slice(0, 200)}`)
+    if (!r.ok) problems.push('GitHub Release 更新说明失败 → 重试：gh release edit ' + tag)
   } else {
     const r = run('gh', ['release', 'create', tag, '--repo', 'EternalNight996/memory-eternal', '--title', title, '--notes-file', notesPath], { allowFail: true })
     say(r.ok ? `GitHub Release 创建成功：${r.out}` : `GitHub Release 失败：${r.out.slice(0, 300)}`)
     if (!r.ok) problems.push('GitHub Release 创建失败 → 重试：gh release create ' + tag)
+  }
+  // 回读校验（issue #82）：上传成功 ≠ 正文正确。逐字比对线上 body 与源说明，
+  // 乱码或不一致都记为未完成，绝不当作"发布成功"。
+  const back = run('gh', ['release', 'view', tag, '--repo', 'EternalNight996/memory-eternal', '--json', 'body'], { allowFail: true })
+  if (!back.ok) {
+    problems.push(`GitHub Release 正文回读失败（${tag}）→ 稍后核对：gh release view ${tag} --json body`)
+  } else {
+    let actual = ''
+    try { actual = String(JSON.parse(back.out).body || '') } catch { actual = '' }
+    if (isMojibake(actual)) {
+      problems.push(`GitHub Release 正文乱码（${tag}）→ 用 UTF-8 源文件重发：gh release edit ${tag} --notes-file ${notesPath}`)
+    } else if (!BodiesMatch(notes, actual)) {
+      problems.push(`GitHub Release 正文与源说明不一致（${tag}）→ 重新上传：gh release edit ${tag} --notes-file ${notesPath}`)
+    } else {
+      say('GitHub Release 正文回读一致 ✓')
+    }
   }
 }
 

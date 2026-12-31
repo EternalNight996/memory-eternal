@@ -155,6 +155,14 @@ node scripts/release.mjs --only-gitee      # 只补建漏掉的 Gitee Release
 node scripts/release.mjs --notes-file=notes.md
 ```
 
+> **发布说明编码（issue #82 教训）**：说明文件一律按 UTF-8 读取；仓库里有
+> `docs/release-notes/release-notes-<版本>.md` 时脚本会**默认用它**（不再退回 CHANGELOG 单行摘要）。
+> 不要用 Windows PowerShell 的 `Get-Content` / 管道把正文转成字符串再传给 `gh` ——
+> PowerShell 5.1 会把无 BOM 的 UTF-8 当 GBK 读，Release 正文就整篇乱码。
+> 必须手工传正文时，只用 `gh release edit vX.Y.Z --notes-file docs/release-notes/release-notes-X.Y.Z.md`。
+> 脚本上传前后都会校验：出现 U+FFFD / UTF-8→GBK 残渣会被拦下；上传后回读线上 body 与源文件逐字比对，
+> 乱码或不一致都记为未完成的发布动作（退出码非零）。
+
 **Gitee Release 需要 token**（脚本找不到 token 时会明确打印「未同步」，不会假装成功）：
 
 ```bash

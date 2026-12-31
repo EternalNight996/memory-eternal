@@ -27,6 +27,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { assertNotesClean, isMojibake, readNotesFile, findReleaseNotesFile, bodiesMatch } from './release-notes-guard.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const REPO = 'EternalNight996/memory-eternal'
@@ -144,9 +145,13 @@ if (!SKIP_TESTS) {
 // ---- 3. 发布说明 -----------------------------------------------------------
 step(3, '准备发布说明')
 const notesFile = opt('notes-file')
-const notes = notesFile
-  ? fs.readFileSync(path.resolve(ROOT, notesFile), 'utf8')
-  : [
+let notes = notesFile ? readNotesFile(ROOT, notesFile) : ''
+if (!notes) {
+  const fullNotes = findReleaseNotesFile(ROOT, version)
+  if (fullNotes) { notes = readNotesFile(ROOT, fullNotes); say(`使用仓库发版说明：${path.relative(ROOT, fullNotes)}`) }
+}
+if (!notes) {
+  notes = [
       `## ${tag} — 测试版（${channel.label}）`,
       '',
       `> ⚠️ 这是未经正式发布审批的测试版，仅用于验证，**不要用于生产环境**。`,
@@ -156,6 +161,8 @@ const notes = notesFile
       `- 安装：npm / Gitee 上没有这个版本；请从本 Release 的 Source code 解压后本地安装验证。`,
       `- 正式版发布需用户批准；问题请回到仓库 issue 反馈。`,
     ].join('\n')
+}
+assertNotesClean(notes, notesFile || '发布说明')
 const notesPath = path.join(os.tmpdir(), `memory-eternal-release-test-${tag}.md`)
 fs.writeFileSync(notesPath, notes, 'utf8')
 say(`发布说明写入 ${notesPath}`)
@@ -197,6 +204,17 @@ if (DRY) {
     const r = run('gh', ['release', 'create', tag, '--repo', REPO, '--title', title, '--notes-file', notesPath, '--prerelease', '--verify-tag'], { allowFail: true })
     say(r.ok ? `GitHub Pre-release 创建成功：${r.out}` : `GitHub Pre-release 失败：${r.out.slice(0, 300)}`)
     if (!r.ok) problems.push(`GitHub Pre-release 创建失败 → 重试：gh release create ${tag} --prerelease`)
+  }
+  // 回读校验（issue #82）：线上 body 必须与源说明逐字一致，且不能是乱码。
+  const back = run('gh', ['release', 'view', tag, '--repo', REPO, '--json', 'body'], { allowFail: true })
+  if (!back.ok) {
+    problems.push(`GitHub Pre-release 正文回读失败（${tag}）→ 稍后核对：gh release view ${tag} --json body`)
+  } else {
+    let actual = ''
+    try { actual = String(JSON.parse(back.out).body || '') } catch { actual = '' }
+    if (isMojibake(actual)) problems.push(`GitHub Pre-release 正文乱码（${tag}）→ 用 UTF-8 源文件重发：gh release edit ${tag} --notes-file ${notesPath}`)
+    else if (!bodiesMatch(notes, actual)) problems.push(`GitHub Pre-release 正文与源说明不一致（${tag}）→ 重新上传：gh release edit ${tag} --notes-file ${notesPath}`)
+    else say('GitHub Pre-release 正文回读一致 ✓')
   }
 }
 
